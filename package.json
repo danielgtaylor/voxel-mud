@@ -1,0 +1,10 @@
+{
+  "name": "voxel-mud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "test": "node --test mud.test.mjs",
+    "previews": "node previews.mjs"
+  }
+}

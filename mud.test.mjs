@@ -1,0 +1,350 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Mud } from './mud.js'
+import { grid, keyAt, layout, mosaic, soil, tilt } from './objects.js'
+
+test('all viewport edges have pickable mud, including phone and landscape sizes', () => {
+  for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800], [3840, 1080]]) {
+    const m = new Mud(w, h)
+    const picked = []
+    for (let n = 0; n <= 10; n++) {
+      for (const y of [0, h, h * n / 10]) {
+        for (const x of [0, w, w * n / 10]) {
+          const cell = m.pick(x, y)
+          assert.ok(cell, 'uncovered point ' + x + ', ' + y)
+          picked.push(cell)
+          assert.ok(Math.abs(x - cell.x) <= m.dx)
+          assert.ok(y >= cell.y - m.rise * m.surface[cell.k] - m.dy - 1e-5)
+        }
+      }
+    }
+    for (const c of picked) m.splash(c)
+    for (let n = 0; n < 16; ++n) m.step(1 / 120)
+    assert.ok(m.particles.length <= 180)
+    assert.ok(m.pack() * 12 <= m.data.length)
+    assert.ok(m.data.every(Number.isFinite))
+  }
+})
+
+test('stirring displaces mud into a rim and motion dissipates', () => {
+  const m = new Mud(460, 440)
+  const cell = m.pick(226, 218)
+  m.push(cell, 18, 1.7)
+  m.step(1 / 120)
+  assert.ok(m.offset[cell.k] < 0)
+  assert.ok(m.offset[cell.k + 3] > 0)
+  assert.ok(Math.abs(m.offset.reduce((a, b) => a + b)) < .01)
+  for (let n = 0; n < 420; ++n) m.step(1 / 120)
+  assert.ok(m.offset.every(v => Math.abs(v) < .001))
+})
+
+test('clods follow a ballistic arc, land and leave no unbounded motion', () => {
+  const m = new Mud(780, 600)
+  const cell = m.pick(342, 319)
+  m.splash(cell)
+  const p = m.particles[0]
+  const start = p.y
+  m.step(1 / 120)
+  assert.ok(p.y > start)
+  assert.ok(m.pack() >= m.cells.length + m.details.length + m.particles.length)
+  for (let n = 0; n < 480; ++n) m.step(1 / 120)
+  assert.equal(m.particles.length, 0)
+  assert.ok(m.offset.every(v => Math.abs(v) < .001))
+})
+
+test('the icon sampler keeps bright colors and cuts out transparent tiles', () => {
+  const pixels = new Uint8ClampedArray(56 * 56 * 4)
+  for (let y = 10; y < 12; y++) {
+    for (let x = 20; x < 22; x++) pixels.set([0, 255, 255, 255], (y * 56 + x) * 4)
+  }
+  const { tiles } = mosaic(pixels, 56, 56, 28)
+  assert.equal(tiles.length, 1)
+  assert.equal(tiles[0].x, 10)
+  assert.equal(tiles[0].y, 5)
+  assert.equal(tiles[0].color, 0x00ffff)
+})
+
+test('two to six objects fit in the viewport with separate hit areas', () => {
+  for (const [w,h] of [[320,568], [390,844], [768,1024], [844,390], [1280,800], [1920,1080]]) {
+    for (let n = 2; n <= 6; n++) {
+      const plots = layout(w, h, n)
+      assert.equal(plots.length, n)
+      for (const [i, a] of plots.entries()) {
+        assert.ok(a.x >= .96 * a.size && a.x <= w - .96 * a.size)
+        assert.ok(a.y - a.size * .76 > 0 && a.y + a.size * .57 + 35 < h)
+        for (const b of plots.slice(i + 1)) {
+          assert.ok(Math.abs(b.x - a.x) > a.size * 1.92 ||
+            Math.abs(b.y - a.y) > a.size * 1.33 + 34, 'overlap at ' + [w,h,n])
+        }
+      }
+    }
+  }
+})
+
+function scene(w, h, seed) {
+  const plots = layout(w, h, 2)
+  plots[0].id = 'rift'
+  plots[1].id = 'drip'
+  plots[1].icon = mosaic(new Uint8ClampedArray(196 * 196 * 4).fill(255), 196, 196)
+  return new Mud(w, h, plots, seed)
+}
+
+test('a seed rebuilds the same landscape and changing it leaves the apps in place', () => {
+  const anchors = mud => mud.plots.map(({ id, x, y, i, j, size, angle }) => [id, x, y, i, j, size, angle])
+  const trees = mud => mud.cells.filter(c => c.pine).map(c => c.k)
+  for (const [w, h] of [[390, 844], [1280, 720]]) {
+    const first = scene(w, h, 123)
+    const next = scene(w, h, 456)
+    const rebuilt = scene(w, h, 123)
+    assert.equal(first.pack(), rebuilt.pack())
+    assert.deepEqual(first.data, rebuilt.data)
+    assert.notDeepEqual(first.rest, next.rest)
+    assert.notDeepEqual(first.water, next.water)
+    assert.notDeepEqual(trees(first), trees(next))
+    assert.deepEqual(anchors(first), anchors(next))
+  }
+})
+
+function* landscapes(sizes) {
+  // All four combinations of creek ends, plus a flooded corner and a high bank.
+  for (const [w, h] of sizes) {
+    for (const seed of [0, 1, 2, 3, 0x6a99b4ac, 0xcc623af3]) yield scene(w, h, seed)
+  }
+}
+
+test('pines stay on dry ground in all four corners and sway by tier', () => {
+  const sizes = [[320, 568], [390, 844], [768, 1024], [844, 390], [1280, 800], [1920, 1080]]
+  for (const mud of landscapes(sizes)) {
+    const { width: w, height: h } = mud
+    const roots = mud.cells.filter(c => c.pine)
+    const corners = new Set()
+    for (const c of roots) {
+      assert.ok(!c.shelter && !c.flow)
+      assert.ok(c.x < w * .21 || c.x > w * .79)
+      const y = c.y - c.ground * mud.rise
+      corners.add(Number(c.x > w / 2) + 2 * Number(y > h / 2))
+      const tree = mud.details.filter(d => d.cell === c)
+      const tip = Math.max(...tree.map(d => d.top))
+      assert.ok(y - tip * mud.rise > 0)
+      assert.ok(tree.some(d => d.bend > 0))
+      assert.ok(new Set(tree.map(d => d.bend)).size < tree.length / 2)
+    }
+    assert.equal(corners.size, 4)
+  }
+})
+
+test('terrain wall endpoints use the exact next roof height during a splash', () => {
+  const mud = scene(720, 540)
+  mud.splash(mud.pick(360, 270), 1)
+  for (let frame = 0; frame < 14; frame++) {
+    mud.step(1 / 120)
+    mud.tide(1 / 120)
+    mud.pack()
+    for (const [i, c] of mud.cells.entries()) {
+      const p = 12 * i
+      assert.equal(mud.data[p+2], mud.surface[c.k])
+      assert.equal(mud.data[p+10], mud.surface[c.k + mud.size])
+      assert.equal(mud.data[p+11], mud.surface[c.k + 1])
+    }
+  }
+})
+
+test('adjacent flat paint tiles share edges and have no internal side walls', () => {
+  const mud = scene(1280, 800)
+  const buf = new Float32Array(mud.objects.length)
+  mud.objects.pack(buf, 0, 1)
+  const canvas = mud.plots[1]
+  const width = Math.fround(-1.002 / canvas.icon.n * (canvas.size / mud.unit))
+  const tile = new Map()
+  for (let p = 0; p < buf.length; p += 12) {
+    if (buf[p+7] === width) tile.set([buf[p], buf[p+1]].join(), p)
+  }
+  assert.ok(tile.size > 1000)
+  for (const p of tile.values()) {
+    const right = tile.has([buf[p+8], buf[p+1]].join())
+    const front = tile.has([buf[p], buf[p+9]].join())
+    assert.equal(buf[p+3] === 0, right)
+    assert.equal(buf[p+10] === 0, front)
+  }
+})
+
+test('the tools sit on the voxel grid and keys track the projected keyboard', () => {
+  for (const [w, h] of [[390,844], [844,390], [1280,800], [1920,1080]]) {
+    const mud = scene(w, h)
+    const { dx, dy, center, rise } = grid(w, h)
+    for (const p of mud.plots) {
+      assert.equal(p.cell.i, p.i)
+      assert.equal(p.cell.j, p.j)
+      assert.ok(Math.abs((p.x - w / 2) / dx - (p.i - p.j)) < 1e-6)
+      assert.ok(Math.abs((p.y - center + rise * soil) / dy - (p.i + p.j)) < 1e-6)
+      assert.equal(Math.abs(p.angle), Math.PI / 4)
+      assert.equal(mud.brush(p.x, p.y), p.cell)
+    }
+    const p = mud.plots[0]
+    for (const lift of [-.5, 0, .5]) {
+      p.lift = lift
+      for (let i = 0; i < 7; i++) {
+        const x = (i - 3) * .192, z = .32
+        const u = p.x + (x + z) * p.size * Math.SQRT1_2
+        const v = p.y + (z - x) * p.size * Math.SQRT1_2 * tilt - (lift + .232 * p.size / mud.unit) * rise
+        assert.equal(keyAt(p, u, v, rise), [0, 2, 4, 5, 7, 9, 11][i])
+      }
+      for (const [i, note] of [[1,1],[2,3],[4,6],[5,8],[6,10]]) {
+        const x = (i - 3.5) * .192, z = .05
+        const u = p.x + (x + z) * p.size * Math.SQRT1_2
+        const v = p.y + (z - x) * p.size * Math.SQRT1_2 * tilt - (lift + .298 * p.size / mud.unit) * rise
+        assert.equal(keyAt(p, u, v, rise), note)
+      }
+    }
+    assert.equal(keyAt(p, 0, 0, rise), -1)
+  }
+})
+
+test('an upward drag keeps moving up the original surface as the mound rises', () => {
+  const mud = scene(1280, 800)
+  mud.tide(0)
+  const x = 215, y = 510
+  const end = mud.brush(x, y - 60)
+  const start = mud.brush(x, y)
+  const snapshot = mud.brushSnapshot()
+  let cell = start
+  mud.push(cell, -18, 1.65)
+  // Hold for a quarter second, then drag up one pixel per frame.
+  for (let frame = 1; frame <= 75; frame++) {
+    if (frame > 15) {
+      const next = mud.brush(x, y - (frame - 15), snapshot)
+      assert.ok(next.y <= cell.y, 'drag reversed at frame ' + frame)
+      cell = next
+      mud.stir(cell, 1 / mud.unit, true)
+    }
+    mud.pull(cell, frame * .92 / 60, 1 / 60)
+    mud.step(1 / 120)
+    mud.step(1 / 120)
+    mud.tide(1 / 60)
+  }
+  assert.ok(cell.y < start.y)
+  assert.equal(cell, end)
+  assert.ok(mud.offset[cell.k] > 0)
+})
+
+test('holding raises a mound, then sends a stronger wave farther than a tap', () => {
+  const m = new Mud(780, 600)
+  const c = m.pick(260, 300)
+  assert.ok(!c.flow)
+  for (let i = 0; i < 120; ++i) {
+    m.pull(c, i / 120, 1 / 120)
+    m.step(1 / 120)
+  }
+  assert.ok(m.offset[c.k] > 3)
+  m.splash(c, 1)
+  const tap = new Mud(780, 600)
+  tap.splash(tap.pick(260, 300))
+  assert.ok(m.particles.length > tap.particles.length)
+  for (const field of [m, tap]) {
+    for (let i = 0; i < 25; ++i) field.step(1 / 120)
+    assert.ok(field.particles.some(p => p.anchor))
+    assert.ok(field.pack() > field.cells.length + field.details.length + field.particles.length)
+    for (let i = 25; i < 60; ++i) field.step(1 / 120)
+    assert.ok(field.particles.every(p => !p.anchor))
+    field.tide(.5)
+  }
+  assert.ok(m.surface[c.k + 11] > tap.surface[c.k + 11] + 1)
+})
+
+test('the creek stays connected from top to bottom and the banks clear both tools', () => {
+  const sizes = [[320, 568], [390, 844], [768, 1024], [1024, 768], [1280, 800], [3840, 1080]]
+  for (const mud of landscapes(sizes)) {
+    const { width: w, height: h, seed } = mud
+    const wet = mud.cells.filter(c => c.flow)
+    assert.ok(wet[0].y < 0 && wet.at(-1).y > h)
+    const connected = new Set([wet[0].k])
+    for (const k of connected) {
+      for (const d of [1, -1, mud.size, -mud.size]) {
+        if (mud.water.has(k + d)) connected.add(k + d)
+      }
+    }
+    assert.equal(connected.size, wet.length, 'disconnected water at ' + [w, h, seed])
+    for (const plot of mud.plots) {
+      assert.ok(!mud.water.has(plot.cell.k))
+      // Trace the front edges of the footprint without the app hit-test override.
+      for (const u of [-.8, -.6, -.3, 0, .3, .6, .8]) {
+        const x = plot.x + u * plot.size
+        const y = plot.y + (.9 - Math.abs(u)) * plot.size * tilt
+        assert.equal(mud.pick(x, y).shelter, 1, 'hidden tool at ' + [w, h, seed])
+      }
+    }
+  }
+})
+
+test('foam drifts with the clock and a creek splash throws free droplets', () => {
+  const mud = scene(1280, 800)
+  const c = mud.pick(640, 400)
+  assert.ok(c.flow)
+  const foam = () => mud.data.slice(0, mud.packFoam(0))
+  mud.tide(0)
+  const paused = foam()
+  assert.ok(paused.length > 0)
+  mud.tide(0)
+  assert.deepEqual(foam(), paused)
+  mud.tide(.35)
+  assert.notDeepEqual(foam(), paused)
+  mud.splash(c)
+  assert.ok(mud.particles.length > 0)
+  assert.ok(mud.particles.every(p => !p.anchor && (p.color & 255) > (p.color >> 16)))
+  mud.step(1 / 120)
+  assert.ok(mud.offset[c.k] < 0)
+  assert.ok(mud.pack() * 12 <= mud.data.length)
+})
+
+test('both tools ride the surface, stay selectable, and settle after a pull', () => {
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    const mud = scene(width, height)
+    for (const tool of mud.plots) {
+      const above = tool.y - tool.size * .86
+      const ground = mud.brush(tool.x, above)
+      const snapshot = mud.brushSnapshot()
+      assert.notEqual(ground, tool.cell)
+      for (let frame = 0; frame < 65; frame++) {
+        mud.pull(tool.cell, 1, 1 / 60)
+        mud.step(1 / 120)
+        mud.step(1 / 120)
+        mud.tide(1 / 60)
+      }
+      const rise = tool.lift * mud.rise
+      assert.ok(rise > .23 * tool.size && rise <= .361 * tool.size)
+      assert.ok(Math.abs(mud.surface[tool.cell.k] - soil - tool.lift) < .0001)
+      assert.equal(mud.brush(tool.x, tool.y - rise - tool.size * .2), tool.cell)
+      assert.equal(mud.brush(tool.x, above), tool.cell)
+      assert.equal(mud.brush(tool.x, above, snapshot), ground)
+      mud.splash(tool.cell, 1)
+      for (let i = 0; i < 180; i++) {
+        mud.step(1 / 120)
+        mud.step(1 / 120)
+        mud.tide(1 / 60)
+        if (i % 10 === 0) {
+          assert.ok(mud.pack() * 12 <= mud.data.length)
+          assert.ok(mud.data.every(Number.isFinite))
+        }
+      }
+      assert.ok(Math.abs(tool.lift) < .6)
+    }
+  }
+})
+
+test('hover animates the keys and brush without accumulating drift', () => {
+  const mud = scene(1280, 800)
+  const pack = () => {
+    const buffer = new Float32Array(mud.objects.length)
+    assert.equal(mud.objects.pack(buffer, 0, 1), buffer.length)
+    return buffer
+  }
+  const rest = pack()
+  mud.plots[0].key = 4
+  const pressed = pack()
+  assert.notDeepEqual(pressed, rest)
+  mud.plots[1].hover = 1
+  assert.notDeepEqual(pack(), pressed)
+  mud.plots[0].key = -1
+  mud.plots[1].hover = 0
+  assert.deepEqual(pack(), rest)
+})

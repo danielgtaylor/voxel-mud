@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-32 -35 563 142.2">
+  <title>VoxelMud — Arcade</title>
+  <defs>
+    <path id="V" d="M0 1H28L38 54 56 1H84L50 83H21Z"/>
+    <path id="o" fill-rule="evenodd" d="M75 34 88 21H128L138 31V71L125 84H85L75 74ZM99 42V63H114V42Z"/>
+    <path id="x" d="M139 21H168L178 37 190 21H217L192 51 213 83H184L175 67 162 83H134L160 51Z"/>
+    <path id="e" fill-rule="evenodd" d="M215 33 227 21H270L278 29V58H238V66H274V83H225L215 73ZM238 38V45H255V38Z"/>
+    <path id="l" d="M283-1H308V63H317V83H295L283 72Z"/>
+    <path id="M" d="M325 1H354L371 32 390 1H419V83H393V40L375 69H365L350 40V83H325Z"/>
+    <path id="u" d="M425 21H449V62H464V21H488V83H435L425 73Z"/>
+    <path id="d" fill-rule="evenodd" d="M493 33 505 21H532V-1H557V83H503L493 73ZM517 42V62H532V42Z"/>
+    <g id="name">
+      <use xlink:href="#V"/><use xlink:href="#o"/><use xlink:href="#x"/><use xlink:href="#e"/>
+      <use xlink:href="#l"/><use xlink:href="#M"/><use xlink:href="#u"/><use xlink:href="#d"/>
+    </g>
+    <path id="spark" d="M-3-12H3V-5H6V-3H12V3H5V5H3V12H-3V5H-6V3H-12V-3H-5V-5H-3Z"/>
+    <linearGradient id="glaze" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".35"/><stop offset=".58" stop-color="#fff" stop-opacity=".09"/>
+      <stop offset=".59" stop-color="#ff509a" stop-opacity=".12"/><stop offset="1" stop-color="#ff4392" stop-opacity=".02"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-1 -1) skewX(-11) scale(.92 1)" stroke-linejoin="round">
+    <use xlink:href="#name" x="-3" y="12" fill="#200f27" stroke="#200f27" stroke-width="13"/>
+    <use xlink:href="#name" x="-2" y="6" fill="#200f27" stroke="#200f27" stroke-width="13"/>
+    <use xlink:href="#name" fill="#200f27" stroke="#200f27" stroke-width="13"/>
+    <use xlink:href="#name" x="-3" y="11" fill="#562b98"/>
+    <use xlink:href="#name" x="-2" y="7" fill="#ab48c7"/>
+    <use xlink:href="#name" x="-1" y="3" fill="#ff7497"/>
+    <use xlink:href="#name" y="-2" fill="#fff6df"/>
+    <use xlink:href="#V" fill="#ff648c"/>
+    <use xlink:href="#o" fill="#ff9849"/>
+    <use xlink:href="#x" fill="#ffdd46"/>
+    <use xlink:href="#e" fill="#bef358"/>
+    <use xlink:href="#l" fill="#5af7a1"/>
+    <use xlink:href="#M" fill="#34ebeb"/>
+    <use xlink:href="#u" fill="#71acff"/>
+    <use xlink:href="#d" fill="#c495fe"/>
+    <use xlink:href="#name" fill="url(#glaze)"/>
+  </g>
+  <g stroke="#200f27" stroke-width="8" stroke-linejoin="round" paint-order="stroke">
+    <use xlink:href="#spark" transform="translate(114 -5) scale(.85)" fill="#fff486"/>
+    <use xlink:href="#spark" transform="translate(137 -16) scale(.48)" fill="#ff97c8"/>
+    <use xlink:href="#spark" transform="translate(445 -8)" fill="#fff9de"/>
+  </g>
+</svg>

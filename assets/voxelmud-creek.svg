@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-8 -3 704 177.85">
+  <title>VoxelMud — Creek</title>
+  <defs>
+    <g id="name" fill-rule="evenodd">
+      <path d="M155 47H180L198 104 216 47H241L211 130H185Z"/>
+      <path d="M230 99A33.5 33 0 1 0 297 99 33.5 33 0 1 0 230 99ZM251 99A12.5 14.5 0 1 0 276 99 12.5 14.5 0 1 0 251 99Z"/>
+      <path d="M294 68H319L329 84 339 68H363L342 97 365 130H339L328 112 317 130H293L315 98Z"/>
+      <path d="M428 104H384C386 116 402 119 408 110H427C419 141 362 139 362 99 362 55 432 53 428 104ZM384 92H407C405 79 387 78 384 92Z"/>
+      <path d="M435 43H457V130H435Z"/>
+      <path d="M468 47H494L514 87 534 47H559V130H537V82L521 115H506L490 82V130H468Z"/>
+      <path d="M568 68H590V102C590 118 611 116 611 101V68H633V130H612V122C600 140 568 134 568 107Z"/>
+      <path d="M687 43H709V130H688V123C672 141 641 131 641 99 641 68 671 58 687 74ZM663 99A12.75 14 0 1 0 688.5 99 12.75 14 0 1 0 663 99Z"/>
+    </g>
+    <g id="pine">
+      <path d="M-3 0H3V-12H-3Z" fill="#4b321e"/>
+      <path d="M0-54-13-32H-8L-19-16H-11L-21-5H21L11-16H18L8-32H13Z" fill="#16574c"/>
+      <path d="M0-54-13-32H-8L-19-16H-11L-21-5H0Z" fill="#449a58"/>
+      <path d="M0-54-13-32H-6L0-43ZM-8-32-19-16H-12L-3-29Z" fill="#bde653"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="round" transform="translate(9 -6)">
+    <path fill="#232018" stroke="#251610" stroke-width="10" d="M0 74 19 64 14 64 22 54 17 54 28 38 23 38 36 16 49 38 44 38 49 43 56 29 63 40 66 37 132 72V128L66 163 0 128Z"/>
+    <path fill="#af5b35" d="M0 74 66 109V163L0 128Z"/>
+    <path fill="#6a382c" d="M66 109 132 74V128L66 163Z"/>
+    <path fill="#85432e" d="M0 111 16 119V125L32 133V127L53 138V144L66 151V163L0 128Z"/>
+    <path fill="#db8741" d="M7 99 14 103V110L7 106ZM57 128 63 131V138L57 135Z"/>
+    <path fill="#452a24" d="M66 150 81 142V134L94 127V133L113 123V111L132 101V128L66 163Z"/>
+    <path fill="#a05c3d" d="M83 119 94 113V120L83 126ZM116 103 124 99V106L116 110Z"/>
+    <path fill="#619533" d="M0 74 66 109V123L50 115V120L37 113V105L14 94V98L0 90Z"/>
+    <path fill="#366444" d="M66 109 132 74V91L119 98V103L106 110V101L89 110V115L80 120V115L66 123Z"/>
+    <path fill="#abe054" d="M0 74 66 39 132 74 66 109Z"/>
+    <path fill="#dbf273" d="M66 39 132 74 107 87 84 75 96 69 53 46ZM0 74 13 67 39 80 26 88Z"/>
+    <path fill="#1d8d94" d="M88 51 106 60 81 73 97 81 49 100 26 88 64 74 50 67Z"/>
+    <path fill="#5df4e6" d="M88 51 105 60 76 73 91 81 49 100 26 88 71 74 56 67Z"/>
+    <path fill="#339ead" d="M26 88 49 100V154L26 142Z"/>
+    <path fill="#66ded4" d="M26 88 36 93V141L31 138V127L26 124ZM43 97 49 100V132L43 129Z"/>
+    <path fill="#f7fff0" d="M26 89 42 84 54 90 48 92 41 89 35 91V105L31 103V93L26 91ZM62 81 73 77 79 80 68 84ZM75 63 89 57 94 60 80 66Z"/>
+    <use xlink:href="#pine" x="36" y="70"/>
+    <use xlink:href="#pine" transform="translate(56 60) scale(.59)"/>
+  </g>
+  <g transform="translate(14 -6) scale(.93 1)" stroke-linejoin="round">
+    <use xlink:href="#name" y="5" fill="#291813" stroke="#291813" stroke-width="10"/>
+    <use xlink:href="#name" fill="#291813" stroke="#291813" stroke-width="10"/>
+    <use xlink:href="#name" fill="#fff7df"/>
+  </g>
+</svg>

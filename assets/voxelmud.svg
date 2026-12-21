@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-1 -3.9 66.5 16.8">
+  <title>VoxelMud</title>
+  <defs>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#fffdf1"/><stop offset="1" stop-color="#ffe4b2"/>
+    </linearGradient>
+    <g id="type" fill-rule="evenodd">
+      <path d="M0 0h2.6v5h1v2h1V5h1V0h2.6v6H7v2H6v2H2.2V8h-1V6H0Z"/>
+      <path d="M9.2 3.6h1.2V2.4h4.9v1.2h1.2v5.2h-1.2V10h-4.9V8.8H9.2ZM11.6 4.6v3.2h2.5V4.6Z"/>
+      <path d="M17.5 2.4H20v1.5h1v1.2h.8V3.9h1V2.4h2.5v2.4h-1v1h-1v.9h1v1h1V10h-2.5V8.6h-1V7.4H21v1.2h-1V10h-2.5V7.7h1v-1h1v-.9h-1v-1h-1Z"/>
+      <path d="M26.3 3.6h1.2V2.4h4.9v1.2h1.2v3.5h-5v1h4.6V10h-5.7V8.8h-1.2ZM28.6 4.3v1.1h2.7V4.3Z"/>
+      <path d="M34.7 0h2.5v7.7h1V10h-2.4V8.9h-1.1Z"/>
+      <path d="M39.6 0h2.9v1.6h1.2v1.6h1.6V1.6h1.2V0h2.9v10h-2.5V4.1h-1v1.7h-1v1.4h-.8V5.8h-1V4.1h-1V10h-2.5Z"/>
+      <path d="M50.6 2.4h2.5v5.4h2.4V2.4H58V10h-6.2V8.8h-1.2Z"/>
+      <path d="M59.1 3.6h1.2V2.4h3.7V0h2.5v10h-6.2V8.8h-1.2ZM61.5 4.6v3.2H64V4.6Z"/>
+    </g>
+  </defs>
+  <g transform="scale(.95 1)" stroke-linejoin="round">
+    <use xlink:href="#type" y="1.83" fill="#26130e" stroke="#26130e" stroke-width="1.32"/>
+    <use xlink:href="#type" y="1.25" fill="#4c2518" stroke="#32190f" stroke-width="1.28"/>
+    <use xlink:href="#type" fill="#4c2518" stroke="#32190f" stroke-width="1.28"/>
+    <use xlink:href="#type" y="1.37" fill="#ae592d"/>
+    <use xlink:href="#type" y="1.1" fill="#d7813e"/>
+    <use xlink:href="#type" y=".73" fill="#e6a45c"/>
+    <use xlink:href="#type" y=".31" fill="#f3c780"/>
+    <use xlink:href="#type" fill="url(#face)"/>
+    <path d="M65.3-.55v-1.7" stroke="#392012" stroke-width="1.9"/>
+    <path d="M65.3-.1v-1.7" stroke="#9dc637" stroke-width=".9"/>
+    <path d="M65.4-1h-2.7v-.6h-.9v-1.5h2.7v.65h.9Z" fill="#609c31" stroke="#342012" stroke-width=".6" paint-order="stroke"/>
+    <path d="M61.8-3.1h2.7v.65h.9v.6h-2.7v-.6h-.9Z" fill="#b9e64c"/>
+    <path d="M65.2-1.1v-1.3h.75v-.8H68v1.45h-.8v.65Z" fill="#599634" stroke="#342012" stroke-width=".6" paint-order="stroke"/>
+    <path d="M65.95-3.2H68v.75h-.8v.5h-1.25Z" fill="#8fd83b"/>
+  </g>
+</svg>

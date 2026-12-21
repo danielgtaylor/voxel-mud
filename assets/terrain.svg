@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x2=".1" y2="1"><stop stop-color="#1178cf"/><stop offset=".48" stop-color="#5edff9"/><stop offset=".72" stop-color="#ffeec7"/></linearGradient>
+    <linearGradient id="green" x1=".3" y1="0" x2=".5" y2="1"><stop stop-color="#beec32"/><stop offset=".58" stop-color="#26b668"/><stop offset="1" stop-color="#046150"/></linearGradient>
+    <linearGradient id="water" x1="0" x2="1" y2=".9"><stop stop-color="#edfffb"/><stop offset=".57" stop-color="#5be8fe"/><stop offset="1" stop-color="#1686ed"/></linearGradient>
+    <clipPath id="inside"><rect width="128" height="128" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#inside)">
+    <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+    <circle cx="92" cy="34" r="19" fill="#ffcc42"/><circle cx="92" cy="33" r="16" fill="#ffed97"/>
+    <path d="M0 48h16l7-5h15l6 5h19l8 3H0ZM103 36h10l6-3h10v6H98Z" fill="#fff" opacity=".76"/>
+    <path d="M-8 82 19 47 37 66 75 74 97 41 133 73v40H-8Z" fill="#4481c5"/>
+    <path d="m71 74 26-33-5 29 22 4 19-3v30H81Z" fill="#a1dfff"/>
+    <path d="M-11 99 53 20l19 23 8 3 31 39Z" fill="#dafbff"/>
+    <path d="m53 20-5 24 8 7-20 23 6 20 60-9-23-38-7-4Z" fill="#5a93cf"/>
+    <path d="M4 84 48 44 34 75 59 62l-17 33Z" fill="#2b8db0"/>
+    <path d="m54 41 16 19-7-17 39 42-45 5 8-10-6-18Z" fill="#244a95"/>
+    <path d="M25 55 53 20l19 23 8 3 8 11-15-7-10-9 3 14-13-12-12 12 3-11Z" fill="#fffdf3"/>
+    <path d="m53 20 19 23 8 3 8 11-15-7-10-9 3 14-13-12 4-8Z" fill="#95cef4"/>
+    <path d="M0 66 21 59l23 14 17 7 48-20 19-2v70H0Z" fill="url(#green)"/>
+    <path d="m0 69 21-10 23 14 17 7-24-2Z" fill="#ecfc54"/>
+    <path d="m53 85 41-15 34-6v17l-29-4Z" fill="#4fba3a"/>
+    <path d="m52 81 30 3-32 12 52 7-20 27H37l36-21-49-10 46-14Z" fill="url(#water)"/>
+    <path d="m-3 86 39 13-16 5 34 10-15 14H0ZM136 79l-23 10-19 12 12 5-29 22h59Z" fill="#025950"/>
+    <path d="m1 98 31 14-12 1 17 15H0ZM128 97l-16 15 13-3-15 19h18Z" fill="#013a41"/>
+    <g fill="#054947"><path id="pine" d="m13 61 6 15h-3l6 12H4l6-12H7Z"/><path d="m112 54 7 18h-3l6 14h-20l6-14h-3ZM98 68l7 22H91Z"/></g>
+    <rect x="1.5" y="1.5" width="125" height="125" rx="27" stroke="#fff" opacity=".3" stroke-width="3" fill="none"/>
+  </g>
+</svg>

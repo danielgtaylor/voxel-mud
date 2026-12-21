@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#3b1d14">
+    <meta name="description" content="Play Rift, paint with Drip, or stir up the mud. A collection of creative tools by Daniel Taylor.">
+    <title>VoxelMud — Creative playground</title>
+    <link rel="icon" href="assets/seed.svg">
+    <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <canvas id="mud" aria-label="Interactive voxel mud" role="img"></canvas>
+    <div class="shade"></div>
+    <div class="controls" role="group" aria-label="Mud controls" hidden>
+      <button id="sound" type="button" aria-label="Sound effects" aria-pressed="false" title="Turn on sound effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+          <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/>
+        </svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause motion" title="Pause motion">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="off" fill="currentColor" d="M6.5 5.5h3v13h-3zm8 0h3v13h-3z"/>
+          <path class="on" fill="currentColor" d="m7 5 12 7-12 7z"/>
+        </svg>
+      </button>
+    </div>
+
+    <main>
+      <div id="launcher">
+        <h1><img src="assets/voxelmud-clay.svg" alt="VoxelMud" draggable="false"></h1>
+        <p>A playground for creativity.</p>
+        <nav aria-label="Creative tools">
+          <a href="https://rift.voxelmud.com/" class="plot" data-app="rift" target="_blank" rel="noopener noreferrer"
+             data-caption="Sunroof · 122 BPM" data-kind="Synth, sampler &amp; sequencer"
+             data-mac="https://github.com/danielgtaylor/rift/releases/latest/download/Rift-Apple-Silicon.zip" data-source="https://github.com/danielgtaylor/rift"
+             data-description="Play a melody, layer samples, and build a loop on the step sequencer. Shape the sound with two wavetable synths and live effects, then export WAV or MIDI.">
+            <img src="assets/rift.png" width="96" height="96" alt="" draggable="false">
+            <span><strong>Rift</strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+          </a>
+          <a href="https://drip.voxelmud.com/" class="plot" data-app="drip" target="_blank" rel="noopener noreferrer"
+             data-caption="Liquid Gold · Mixed media" data-kind="Watercolor &amp; oil painting"
+             data-mac="https://github.com/danielgtaylor/drip/releases/latest/download/Drip-macOS.zip" data-source="https://github.com/danielgtaylor/drip"
+             data-description="Tilt the canvas and watch watercolor pool against ridges of oil. Add a streak of metallic gold and move the light to catch each brushstroke.">
+            <img src="assets/drip.png" width="96" height="96" alt="" draggable="false">
+            <span><strong>Drip</strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span>
+          </a>
+        </nav>
+      </div>
+    </main>
+
+    <dialog aria-labelledby="name" aria-describedby="description">
+      <article>
+        <button id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        <header>
+          <img id="icon" width="68" height="68" alt="">
+          <div><h2 id="name"></h2><p id="kind"></p></div>
+        </header>
+        <figure>
+          <video id="preview" playsinline muted loop preload="none"></video>
+          <figcaption>
+            <span id="caption"></span>
+            <button id="listen" type="button" aria-label="Unmute preview" title="Unmute preview">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+                <path class="off" d="m16 10 5 5m0-5-5 5"/>
+                <path class="on" d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/>
+              </svg>
+            </button>
+            <button id="playback" type="button" aria-label="Play preview" title="Play preview">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path class="off" fill="currentColor" d="m7 5 12 7-12 7z"/>
+                <path class="on" fill="currentColor" d="M6.5 5.5h3v13h-3zm8 0h3v13h-3z"/>
+              </svg>
+            </button>
+          </figcaption>
+        </figure>
+        <p id="description"></p>
+        <a id="start" target="_blank" rel="noopener noreferrer" autofocus>
+          <span></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <div class="links">
+          <a id="mac" target="_blank" rel="noopener noreferrer" download hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            <span>Download for Mac<small>Apple silicon</small></span>
+          </a>
+          <a id="source" target="_blank" rel="noopener noreferrer" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+            GitHub source
+          </a>
+        </div>
+      </article>
+    </dialog>
+
+    <footer>
+      <a class="author" href="https://github.com/danielgtaylor" target="_blank" rel="noopener noreferrer">
+        <img src="assets/seed.svg" width="29" height="29" alt="">
+        <span>By Daniel Taylor</span>
+      </a>
+      <div class="hint" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 16 9-7 1.5 4.5 6-3 2-4.5-6L6 21Z"/></svg>
+        <span>Drag to stir</span><i>·</i><span>Hold for a bigger splash</span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-9 -10 642 162.19">
+  <title>VoxelMud — Clay</title>
+  <defs>
+    <g id="voxel" fill-rule="evenodd">
+      <path d="M4 53C-3 29 29 18 36 41L53 84 63 36C67 12 102 18 96 43L76 106C70 128 40 130 30 111Z"/>
+      <path d="M92 86C90 35 172 32 171 84 171 135 94 137 92 86ZM124 88C126 104 143 101 140 82 138 66 120 69 124 88Z"/>
+      <path d="M185 82 171 64C160 47 182 33 195 47L209 62 219 48C232 32 255 48 242 65L229 82 244 101C258 120 231 134 219 117L207 101 195 117C181 135 158 117 172 99Z"/>
+      <path d="M276 91C280 102 291 99 302 95 316 89 324 108 309 117 280 134 246 120 245 86 244 43 304 32 316 71 319 82 313 87 306 88ZM273 77 291 75C289 62 273 63 273 77Z"/>
+      <path d="M318 34C318 11 351 12 350 33L347 99C347 113 342 122 332 121 320 120 317 111 318 101Z"/>
+    </g>
+    <g id="mud" fill-rule="evenodd">
+      <path d="M353 101 362 41C365 21 390 18 398 37L412 70 427 36C435 16 460 22 461 41L466 101C468 125 437 128 435 106L433 81 425 100C419 114 402 115 396 100L388 82 385 105C382 129 349 123 353 101Z"/>
+      <path d="M466 66C465 45 495 42 496 63L498 90C499 103 511 103 511 89L510 63C509 42 539 42 540 63L542 100C543 118 531 128 517 117 505 127 497 125 491 122C486 121 492 139 481 139 470 139 478 121 472 111Q470 108 469 103Z"/>
+      <path d="M585 55 584 32C583 11 613 10 614 31L617 106C618 121 600 126 592 117Q589 120 583 121C578 123 581 135 573 135 565 135 570 123 564 121Q544 114 543 87C542 60 560 42 585 55ZM572 88C573 106 590 104 588 84 587 70 570 70 572 88Z"/>
+      <path d="M512 35C505 19 517 8 526 16 534 23 519 39 512 35ZM535 41C534 35 553 25 555 36 558 46 536 46 535 41Z"/>
+    </g>
+    <g id="word"><use xlink:href="#voxel"/><use xlink:href="#mud"/></g>
+    <linearGradient id="custard" x2="0" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#ffe4a4"/></linearGradient>
+    <linearGradient id="apricot" gradientUnits="userSpaceOnUse" x2="0" y1="15" y2="131"><stop stop-color="#ffca71"/><stop offset=".74" stop-color="#ff9460"/><stop offset="1" stop-color="#ff714a"/></linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+    <use xlink:href="#word" y="8" fill="#291110" stroke="#291110" stroke-width="14"/>
+    <use xlink:href="#word" fill="#291110" stroke="#291110" stroke-width="14"/>
+    <use xlink:href="#voxel" y="5" fill="#c77338"/>
+    <use xlink:href="#mud" y="5" fill="#b43721"/>
+    <use xlink:href="#voxel" fill="url(#custard)"/>
+    <use xlink:href="#mud" fill="url(#apricot)"/>
+  </g>
+  <g stroke-linecap="round" fill="none" stroke-width="5">
+    <path stroke="#fff" d="M12 47Q10 38 20 37M106 76Q108 65 121 61M327 40V34"/>
+    <path stroke="#ffeabb" d="M370 52 372 42Q373 34 381 34M438 36Q442 31 448 34M593 38V31Q593 26 598 25M554 80Q556 68 565 66"/>
+  </g>
+</svg>
