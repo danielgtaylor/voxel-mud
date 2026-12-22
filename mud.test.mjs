@@ -67,7 +67,7 @@ test('the icon sampler keeps bright colors and cuts out transparent tiles', () =
 test('two to six objects fit in the viewport with separate hit areas', () => {
   for (const [w,h] of [[320,568], [390,844], [768,1024], [844,390], [1280,800], [1920,1080]]) {
     for (let n = 2; n <= 6; n++) {
-      const plots = layout(w, h, n)
+      const plots = layout(w, h, Array(n).fill('tool'))
       assert.equal(plots.length, n)
       for (const [i, a] of plots.entries()) {
         assert.ok(a.x >= .96 * a.size && a.x <= w - .96 * a.size)
@@ -81,12 +81,21 @@ test('two to six objects fit in the viewport with separate hit areas', () => {
   }
 })
 
+test('Rift and Drip share the primary size and Prism scales down in place', () => {
+  for (const [w, h] of [[320,568], [390,844], [768,1024], [844,390], [1280,720]]) {
+    const slots = layout(w, h, ['rift', 'drip', 'tool'])
+    const [rift, drip, prism] = layout(w, h, ['rift', 'drip', 'prism'])
+    assert.deepEqual([rift, drip], slots.slice(0, 2))
+    assert.equal(rift.size, drip.size)
+    assert.equal(prism.x, slots[2].x)
+    assert.equal(prism.y, slots[2].y)
+    assert.ok(prism.size >= rift.size * .5 && prism.size <= rift.size * .7)
+  }
+})
+
 function scene(w, h, seed, count = 2) {
-  const plots = layout(w, h, count)
-  plots[0].id = 'rift'
-  plots[1].id = 'drip'
+  const plots = layout(w, h, ['rift', 'drip', 'prism'].slice(0, count))
   plots[1].icon = mosaic(new Uint8ClampedArray(196 * 196 * 4).fill(255), 196, 196)
-  if (plots[2]) plots[2].id = 'prism'
   return new Mud(w, h, plots, seed)
 }
 

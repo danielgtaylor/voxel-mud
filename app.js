@@ -268,13 +268,12 @@ function resize() {
   scale = ratio
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
-  const plots = layout(width, height, apps.length)
+  const plots = layout(width, height, apps.map(app => app.dataset.app))
   for (const [i, plot] of plots.entries()) {
     const app = apps[i]
     app.classList.toggle('compact', plot.compact)
     for (const key of ['x', 'y', 'size']) app.style.setProperty('--' + key, plot[key] + 'px')
     plot.icon = icons[i]
-    plot.id = app.dataset.app
   }
   mud = new Mud(width, height, plots, landscapeSeed)
   try {

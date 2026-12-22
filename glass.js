@@ -165,7 +165,9 @@ void traces(inout vec3 col,vec2 p,float t,float scale) {
 
 void main(){
   vec3 col=texture(landscape,uv).rgb;
-  float t=time.x, beat=time.z;
+  // A key strike or focus brings the quiet idle animation up to full strength.
+  float activeLight=max(surface.w,smoothstep(.02,.5,energy[2].z));
+  float t=time.x, beat=time.z*mix(.32,1.,activeLight);
   float scale=surface.z*(.865+.068*beat+.039*surface.w);
   vec2 p=(gl_FragCoord.xy-surface.xy)/scale-vec2(-.065,.645+.052*beat);
   // Orthographic projection with the same elevation as the voxel terrain.
@@ -181,7 +183,9 @@ void main(){
   }
   // The beam crosses halfway between the two ends of the prism (z = 0).
   vec2 center=vec2(p.x/c,(p.y+s*tilt*p.x/c)/rise);
+  vec3 unlit=col;
   traces(col,center,t,scale);
+  col=mix(unlit,col,mix(.56,1.,activeLight));
   col+=edge*vec3(.30,.47,.58);
   vec2 apex=vec2(-depth*s,tip*rise-depth*c*tilt);
   col+=star(floor((p-apex)*42.+.5)/42.)*vec3(.87,.98,1.)*(.65+.68*beat);
