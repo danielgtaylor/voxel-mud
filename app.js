@@ -187,7 +187,8 @@ dialog.addEventListener('close', () => {
 
 function draw(now) {
   animation = requestAnimationFrame(draw)
-  const dt = Math.min((now - lastFrame) / 1000, .065)
+  // The first frame timestamp can precede performance.now() in syncMotion.
+  const dt = Math.max(0, Math.min((now - lastFrame) / 1000, .065))
   // Even the idle swell moves thin edges across pixels. Follow display refresh.
   lastFrame = now
   if (press?.waiting && now - press.began > 270) press.waiting = false
