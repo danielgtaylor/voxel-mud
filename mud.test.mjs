@@ -166,10 +166,12 @@ test('Prism propagates the same waveform at 60 and 120 Hz', () => {
   assert.deepEqual(sample(60), sample(120))
 })
 
-function* landscapes(sizes) {
+function* landscapes(sizes, counts = [2]) {
   // All four combinations of creek ends, plus a flooded corner and a high bank.
   for (const [w, h] of sizes) {
-    for (const seed of [0, 1, 2, 3, 0x6a99b4ac, 0xcc623af3]) yield scene(w, h, seed)
+    for (const count of counts) {
+      for (const seed of [0, 1, 2, 3, 0x6a99b4ac, 0xcc623af3]) yield scene(w, h, seed, count)
+    }
   }
 }
 
@@ -312,12 +314,16 @@ test('holding raises a mound, then sends a stronger wave farther than a tap', ()
   assert.ok(m.surface[c.k + 11] > tap.surface[c.k + 11] + 1)
 })
 
-test('the creek stays connected from top to bottom and the banks clear both tools', () => {
-  const sizes = [[320, 568], [390, 844], [768, 1024], [1024, 768], [1280, 800], [3840, 1080]]
-  for (const mud of landscapes(sizes)) {
+test('the creek stays connected from edge to edge around two or three apps', () => {
+  const sizes = [[280, 278], [320, 568], [390, 844], [768, 1024], [844, 390],
+    [1024, 768], [1024, 900], [1280, 800], [1920, 1080], [3840, 1080]]
+  for (const mud of landscapes(sizes, [2, 3])) {
     const { width: w, height: h, seed } = mud
     const wet = mud.cells.filter(c => c.flow)
-    assert.ok(wet[0].y < 0 && wet.at(-1).y > h)
+    const down = wet.some(c => c.y < 0) && wet.some(c => c.y > h)
+    const across = wet.some(c => c.x < 0) && wet.some(c => c.x > w)
+    assert.ok(down || across, 'incomplete creek at ' + [w, h, seed])
+    if (w >= 1280) assert.ok(down, 'expected a top-to-bottom path on desktop')
     const connected = new Set([wet[0].k])
     for (const k of connected) {
       for (const d of [1, -1, mud.size, -mud.size]) {
@@ -325,8 +331,28 @@ test('the creek stays connected from top to bottom and the banks clear both tool
       }
     }
     assert.equal(connected.size, wet.length, 'disconnected water at ' + [w, h, seed])
+    // The foam follows the centerline. Check that it never cuts over land.
+    const offset = (mud.size - 1) / 2
+    for (const p of mud.channel.points) {
+      if (p.x < 0 || p.x * mud.unit > w || p.row < 0 || p.row * mud.unit * tilt > h) continue
+      const k = (Math.round(p.i) + offset) * mud.size + Math.round(p.j) + offset
+      assert.ok(mud.water.has(k), 'dry centerline at ' + [w, h, seed, p.x, p.row])
+    }
     for (const plot of mud.plots) {
       assert.ok(!mud.water.has(plot.cell.k))
+      // Check the full on-screen tile, including the projected height of the
+      // water, against each tool, its label and Prism's taller glass.
+      const prism = plot.id === 'prism'
+      const lift = plot.size * (plot.compact ? .15 : .36)
+      const half = Math.max(plot.size * (prism ? 1.32 : .96), 50)
+      const top = plot.y - plot.size * (prism ? 1.32 : .76) - lift
+      const bottom = plot.y + .57 * plot.size + 44 + .65 * lift
+      for (const c of wet) {
+        if (Math.abs(c.x - plot.x) >= half + mud.dx) continue
+        const y = c.y - c.ground * mud.rise
+        assert.ok(y + mud.dy <= top || y - mud.dy >= bottom,
+          'water at ' + [w, h, seed, plot.id, c.i, c.j])
+      }
       // Trace the front edges of the footprint without the app hit-test override.
       for (const u of [-.8, -.6, -.3, 0, .3, .6, .8]) {
         const x = plot.x + u * plot.size
