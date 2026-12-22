@@ -10,6 +10,19 @@ test('HTTP and www redirect to the secure launcher, preserving paths and queries
   }
 })
 
+test('new Pages deployments can update scripts without a Cloudflare purge', async t => {
+  t.mock.method(globalThis, 'fetch', async (target, options) => {
+    assert.equal(target, 'https://danielgtaylor.github.io/voxel-mud/app.js')
+    assert.equal(options.cache, 'no-store')
+    assert.equal(options.headers.get('If-None-Match'), '"v1"')
+    return new Response(null, { status: 304 })
+  })
+  const res = await worker.fetch(new Request('https://voxelmud.com/app.js', {
+    headers: { 'If-None-Match': '"v1"' }
+  }))
+  assert.equal(res.status, 304)
+})
+
 test('the worker streams video ranges from Pages without passing credentials', async t => {
   t.mock.method(globalThis, 'fetch', async (target, options) => {
     assert.equal(target, 'https://danielgtaylor.github.io/voxel-mud/assets/drip.mp4')

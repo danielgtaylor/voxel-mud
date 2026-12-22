@@ -18,8 +18,10 @@ export default {
     for (const name of ['Range', 'If-Range', 'If-None-Match', 'If-Modified-Since']) {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name))
     }
+    // Pages updates its own CDN on deploy. A second cache in Cloudflare
+    // can serve an old script alongside a newer homepage for hours.
     const response = await fetch(origin + url.pathname + url.search, {
-      method: request.method, headers, redirect: 'manual'
+      method: request.method, headers, redirect: 'manual', cache: 'no-store'
     })
     // Only translate the directory slash redirect. A Pages custom domain
     // would redirect back to the launcher and create a loop.
