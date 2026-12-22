@@ -81,11 +81,12 @@ test('two to six objects fit in the viewport with separate hit areas', () => {
   }
 })
 
-function scene(w, h, seed) {
-  const plots = layout(w, h, 2)
+function scene(w, h, seed, count = 2) {
+  const plots = layout(w, h, count)
   plots[0].id = 'rift'
   plots[1].id = 'drip'
   plots[1].icon = mosaic(new Uint8ClampedArray(196 * 196 * 4).fill(255), 196, 196)
+  if (plots[2]) plots[2].id = 'prism'
   return new Mud(w, h, plots, seed)
 }
 
@@ -93,9 +94,9 @@ test('a seed rebuilds the same landscape and changing it leaves the apps in plac
   const anchors = mud => mud.plots.map(({ id, x, y, i, j, size, angle }) => [id, x, y, i, j, size, angle])
   const trees = mud => mud.cells.filter(c => c.pine).map(c => c.k)
   for (const [w, h] of [[390, 844], [1280, 720]]) {
-    const first = scene(w, h, 123)
-    const next = scene(w, h, 456)
-    const rebuilt = scene(w, h, 123)
+    const first = scene(w, h, 123, 3)
+    const next = scene(w, h, 456, 3)
+    const rebuilt = scene(w, h, 123, 3)
     assert.equal(first.pack(), rebuilt.pack())
     assert.deepEqual(first.data, rebuilt.data)
     assert.notDeepEqual(first.rest, next.rest)
@@ -103,6 +104,66 @@ test('a seed rebuilds the same landscape and changing it leaves the apps in plac
     assert.notDeepEqual(trees(first), trees(next))
     assert.deepEqual(anchors(first), anchors(next))
   }
+})
+
+test('the Prism glass, incoming wave and meter follow their plot across layouts', () => {
+  for (const [width, height] of [[320,568], [390,844], [844,390], [768,1024], [1280,720]]) {
+    const mud = scene(width, height, 32, 3)
+    const p = mud.plots[2]
+    assert.equal(p.cell.i, p.i)
+    assert.equal(p.cell.j, p.j)
+    assert.ok(p.x - 1.175 * p.size > 0 && p.x + 1.175 * p.size < width)
+    assert.ok(p.y - 1.22 * p.size > 0 && p.y + .57 * p.size + 35 < height)
+    mud.splash(p.cell, 1)
+    for (let frame = 0; frame < 20; frame++) {
+      mud.step(1 / 120)
+      mud.tide(1 / 120)
+      const y = p.y - mud.rise * p.lift
+      assert.equal(mud.brush(p.x, y - p.size * 1.1), p.cell)
+      assert.equal(mud.brush(p.x - p.size * 1.1, y - p.size * .59), p.cell)
+      assert.equal(mud.brush(p.x, y + p.size * .36), p.cell)
+    }
+    assert.ok(mud.pack() * 12 <= mud.data.length)
+    assert.ok(mud.data.every(Number.isFinite))
+  }
+})
+
+test('silent Rift strikes travel through the spectrum to the seven meter bars', () => {
+  const mud = scene(1280, 720, 22, 3)
+  const [rift] = mud.plots
+  const { score } = mud.objects
+  const history = score.history.slice()
+  mud.tide(0)
+  assert.deepEqual(score.history, history)
+  for (const note of [0, 11]) {
+    rift.key = note
+    score.strike(0, note)
+    mud.tide(1 / 60)
+    const front = score.history.slice(0, 12)
+    assert.equal(front[10], 1)
+    assert.equal(front[11], note / 11)
+    for (let i = 0; i < 7; i++) mud.tide(1 / 60)
+    assert.deepEqual(score.history.slice(7 * 12, 8 * 12), front)
+    // The meter eases between notes, so test dominance after the attack.
+    const [bass, , , , , , treble] = score.history
+    assert.ok(note === 0 ? bass > treble : treble > bass)
+    assert.ok(score.bounce > 0)
+  }
+  rift.key = -1
+  mud.tide(.5)
+  assert.ok(score.history[10] < .2)
+  assert.ok(score.history.every(Number.isFinite))
+})
+
+test('Prism propagates the same waveform at 60 and 120 Hz', () => {
+  function sample(hz) {
+    const mud = scene(390, 844, 7, 3)
+    const { score } = mud.objects
+    score.strike(0, 4)
+    for (let i = 0; i < hz / 4; i++) mud.tide(1 / hz)
+    return score.history
+  }
+  assert.deepEqual(sample(60), sample(120))
 })
 
 function* landscapes(sizes) {

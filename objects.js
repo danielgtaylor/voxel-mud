@@ -1,3 +1,5 @@
+import { prism, signal } from './prism.js'
+
 export const soil = .85
 export const tilt = .54
 
@@ -239,12 +241,15 @@ function painting(box, icon) {
 export function makeObjects(mud, plots) {
   const data = []
   const objects = []
+  const rift = plots.find(plot => plot.id === 'rift')
+  const score = plots.some(plot => plot.id === 'prism') ? signal(melody) : null
   for (const plot of plots) {
     const size = plot.size / mud.unit
     const start = data.length
     // Both tool orientations line up with the grid. Pack the two endpoints
     // directly so adjacent voxels project the same edge to the same subpixel.
-    const dir = Math.sign(plot.angle)
+    // Prism's meter faces forward even when it sits alone on a second row.
+    const dir = plot.id === 'prism' ? 1 : Math.sign(plot.angle)
     function box(x,z,bottom,w,depth,h,color,light=0,wallI=h,wallJ=h) {
       const a = data.length
       const i = plot.i + (dir < 0 ? z : x) * size
@@ -255,12 +260,18 @@ export function makeObjects(mud, plots) {
         (color&255)/255,-w*size,i+di,j+dj,dir*wallJ*size,light)
       return a
     }
-    const animate = plot.id === 'rift' ? keyboard(box) : painting(box, plot.icon)
+    const animate = plot.id === 'rift' ? keyboard(box)
+      : plot.id === 'prism' ? prism(box, score)
+      : painting(box, plot.icon)
     objects.push({ start, end:data.length, plot, size, animate })
   }
   const instances = new Float32Array(data)
   return {
     length: instances.length,
+    score,
+    advance(dt) {
+      score?.advance(dt, rift)
+    },
     pack(buffer,p,time) {
       buffer.set(instances,p)
       for (const { start,end,plot,size,animate } of objects) {

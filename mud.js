@@ -322,7 +322,9 @@ export class Mud {
   brush(x, y, { surface, plots } = this) {
     for (const p of plots) {
       const dy = (y - p.y + p.lift * this.rise) / p.size
-      if (Math.abs(x - p.x) < p.size * .96 && dy > -.76 && dy < .57) return p.cell
+      const prism = p.id === 'prism'
+      if (Math.abs(x - p.x) < p.size * (prism ? 1.175 : .96) &&
+          dy > (prism ? -1.22 : -.76) && dy < .57) return p.cell
     }
     return this.pick(x, y, surface)
   }
@@ -462,6 +464,7 @@ export class Mud {
       this.surface[k] = this.rest[k] + clamp(this.offset[k] + h, -6, 7)
     }
     if (this.plots.length) this.rideWaves(dt)
+    this.objects.advance(dt)
   }
 
   // Each little train of foam travels at constant speed around the bends.

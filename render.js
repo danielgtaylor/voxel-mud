@@ -1,3 +1,5 @@
+import { glass } from './glass.js'
+
 // Only the roof and the two camera-facing walls of a column are visible.
 export const vertex = `#version 300 es
 precision highp float;
@@ -132,14 +134,19 @@ export function renderer(gl, mud) {
   gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
   gl.enable(gl.DEPTH_TEST)
   gl.clearColor(.24, .11, .07, 1)
+  const stand = mud.plots.find(plot => plot.id === 'prism')
+  const crystal = stand && glass(gl, mud, stand, compile)
   return {
     draw() {
       const count = mud.pack()
+      gl.useProgram(program)
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, mud.data, 0, count * 12)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, count)
+      crystal?.draw()
     },
     dispose() {
+      crystal?.dispose()
       gl.deleteBuffer(vertices)
       gl.deleteBuffer(buffer)
       gl.deleteProgram(program)

@@ -1,4 +1,4 @@
-// Serve only the public parts of the three checkouts. No proxy or build step.
+// Serve only the public parts of the local checkouts. No proxy or build step.
 import { createServer } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
@@ -11,9 +11,10 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const apps = new Map([
   ['rift', join(projects.rift, 'dist-web')],
   ['drip', join(projects.drip, 'dist')],
+  ['prism', join(projects.prism, 'build/web')],
   ['terrain', join(projects.terrain, 'public')],
 ])
-const files = new Set(['index.html', 'style.css', 'app.js', 'mud.js', 'render.js', 'objects.js'])
+const files = new Set(['index.html', 'style.css', 'app.js', 'mud.js', 'render.js', 'objects.js', 'glass.js', 'prism.js'])
 const downloads = new Map([
   ['Drip-Apple-Silicon.zip', join(root, 'downloads')],
 ])
