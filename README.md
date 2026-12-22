@@ -2,7 +2,7 @@
 
 Run `npm run dev` from this folder and open [the local page](http://127.0.0.1:4781/). No install or build step is needed. To use a different port, run `node serve.mjs 4782`.
 
-The [live launcher](https://voxelmud.com/) runs on GitHub Pages. The [Pages workflow](.github/workflows/pages.yml) tests pull requests and publishes the static site after tests pass on `main`.
+The [live launcher](https://voxelmud.com/) uses Cloudflare for HTTPS and GitHub Pages for hosting. The [Pages workflow](.github/workflows/pages.yml) tests pull requests and publishes the static site after tests pass on `main`.
 
 ## Try it
 
@@ -32,6 +32,12 @@ Rift and Drip use their respective GitHub Pages deployments. Cloudflare has DNS-
 
 For a separate static host, copy `index.html`, `style.css`, `app.js`, `mud.js`, `objects.js`, `render.js` and `assets/`. No local app builds are needed. The local preview server supports byte ranges and sends cross-origin isolation headers for the terrain workers.
 
+## Launcher HTTPS
+
+Keep the apex A records and the `www` CNAME proxied in Cloudflare. The [Worker](worker.js) redirects HTTP and `www` to `https://voxelmud.com` and fetches files from the [default Pages URL](https://danielgtaylor.github.io/voxel-mud/) over HTTPS. Leave the launcher's GitHub Pages custom domain blank so Pages can serve those files without redirecting back to the Worker.
+
+Site changes deploy automatically. For changes to `worker.js` or [its routes](wrangler.toml), run `npm test` and then `npx wrangler deploy` while signed in to the Cloudflare account for `voxelmud.com`. The routes cover only the apex and `www`.
+
 ## Art and previews
 
 The homepage uses the [Clay wordmark](assets/voxelmud-clay.svg). The Rift and Drip install icons appear in the dialogs. The 3D keyboard has individually animated keys, a scope and two knobs. Drip’s canvas samples the original icon in small blocks, leaving an uneven paper margin. Space Grotesk is bundled with its [license](assets/space-grotesk-license.txt).
@@ -50,4 +56,4 @@ Run `npm run previews` to regenerate both clips, or `npm run previews -- drip` o
 
 The pines grow on exposed ground near the corners and move with their host cells. Neighboring columns share wall endpoints to keep the seams stable in motion. The renderer follows the display refresh rate and limits the drawing buffer to six million pixels.
 
-Run `npm test` for tests of hit areas, key projection, terrain seams, trees, settling and particle lifetime.
+Run `npm test` for tests of hit areas, key projection, terrain seams, trees, settling, particle lifetime and HTTPS routing.

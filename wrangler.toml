@@ -1,0 +1,9 @@
+name = "voxelmud-launcher-https"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "voxelmud.com/*", zone_name = "voxelmud.com" },
+  { pattern = "www.voxelmud.com/*", zone_name = "voxelmud.com" }
+]
