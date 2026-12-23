@@ -1,0 +1,25 @@
+{
+  "name": "vm-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "test:sliders": "node tests/sliders.mjs",
+    "build": "tsc --noEmit && node build.mjs",
+    "preview": "vite preview --outDir build/web --host 127.0.0.1",
+    "mac": "npm run build && sh mac/build.sh",
+    "release:mac": "npm run mac && sh vmkit/native/release.sh KitStudio KitStudio-Mac.zip"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.5",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "lucide": "0.544.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

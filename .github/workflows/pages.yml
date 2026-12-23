@@ -20,6 +20,15 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Build a fresh Kit project
+        run: |
+          npm run kit:new -- "$RUNNER_TEMP/orbit" Orbit
+          npm run kit:sync -- --check "$RUNNER_TEMP/orbit"
+          cd "$RUNNER_TEMP/orbit"
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+          npm run test:sliders
       - name: Assemble static site
         run: |
           mkdir _site

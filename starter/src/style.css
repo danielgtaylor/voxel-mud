@@ -1,0 +1,44 @@
+@import '../vmkit/theme.css';
+@import '../vmkit/slider.css';
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/space-grotesk/index.css';
+
+* { box-sizing: border-box }
+body {
+  margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  min-height: 100dvh; background: var(--vm-canvas); color: var(--vm-ink);
+  display: flex; flex-direction: column; font: 500 14px/1.45 var(--vm-ui); font-variant-numeric: tabular-nums;
+}
+header, footer, h1, .actions, .row, button { display: flex; align-items: center; gap: 8px }
+header, footer { flex-wrap: wrap; justify-content: space-between; padding: 14px clamp(12px, 3vw, 48px) }
+header { border-bottom: 1px solid var(--vm-line); background: var(--vm-panel) }
+footer { font-size: 13px; color: var(--vm-muted) }
+h1, h2 { margin: 0; font: 650 22px/1.2 var(--vm-display); letter-spacing: -.03em }
+h1 img { width: 34px; border-radius: 8px }
+h2 { margin-right: auto; font-size: 19px }
+.actions { flex-wrap: wrap }
+button, select {
+  min-height: var(--vm-target); min-width: var(--vm-target); padding: 0 10px; cursor: pointer;
+  border: 0; border-radius: var(--vm-control-radius); background: var(--vm-control);
+  color: inherit; font: inherit; justify-content: center; transition: background-color var(--vm-feedback);
+}
+button:enabled:hover, select:hover { background: color-mix(in srgb, var(--vm-control) 85%, var(--vm-accent)) }
+button:disabled { opacity: .45; cursor: default }
+button svg { width: 19px; height: 19px }
+#export { background: var(--vm-accent); color: var(--vm-on-accent) }
+:focus-visible { outline: 2px solid var(--vm-focus); outline-offset: 3px }
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: center; padding: clamp(12px, 3vw, 48px); gap: 20px }
+.stage { display: grid; place-items: center }
+#art { display: block; width: min(100%, 72dvh); aspect-ratio: 1 }
+section { background: var(--vm-panel); border: 1px solid var(--vm-line); border-radius: var(--vm-panel-radius); padding: 18px; display: grid; gap: 18px }
+.row { justify-content: space-between }
+.row[hidden] { display: none }
+#drafts { min-width: 0; max-width: 68% }
+#parameters { display: grid; gap: 10px }
+[role=status].error { color: var(--vm-danger) }
+@media (max-width: 680px) {
+  main { grid-template-columns: 1fr; gap: 12px }
+  #art { width: min(90%, 40dvh) }
+  .actions { font-size: 13px; gap: 5px }
+  section { gap: 10px }
+}

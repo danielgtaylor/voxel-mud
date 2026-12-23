@@ -1,0 +1,175 @@
+/* Opt in per control. vm-baseline gives adjacent plain sliders the same
+   lower edge without adding source ranges or a second value. */
+.vm-slider:is(.vm-linked, .vm-baseline) {
+  overflow: hidden;
+  isolation: isolate;
+}
+.vm-slider:is(.vm-linked, .vm-baseline):not(:has(> input[type='text'])) {
+  background: linear-gradient(to right, var(--vm-fill) var(--value), var(--vm-well) var(--value));
+}
+.vm-slider:is(.vm-linked, .vm-baseline):not(:has(> input[type='text']))::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  bottom: 0;
+  left: 0;
+  width: var(--value);
+  height: 2px;
+  background: var(--vm-accent);
+}
+.vm-slider.vm-linked:has(> .vm-live:not([hidden])):not(:has(> input[type='text'])) {
+  background: var(--vm-well);
+}
+.vm-linked > .vm-live {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: var(--vm-fill);
+  z-index: -2;
+  pointer-events: none;
+}
+.vm-linked:has(> .vm-live):not(:has(> input[type='text']))::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset-block: 0;
+  left: clamp(1px, var(--value) - .5px, 100% - 2px);
+  width: 1px;
+  background: var(--vm-accent);
+  opacity: var(--vm-guide-opacity, .32);
+  transition: opacity var(--vm-feedback);
+}
+.vm-linked:is([data-vm-source], :active, :has(input:focus-visible)) { --vm-guide-opacity: .74 }
+@media (hover: hover) {
+  .vm-linked:hover { --vm-guide-opacity: .74 }
+}
+.vm-linked:has(> input[type='text']) > :is(.vm-live, .vm-travel) { display: none }
+.vm-linked > .vm-travel {
+  position: absolute;
+  top: 0;
+  height: 2px;
+  pointer-events: none;
+  background: var(--vm-source);
+  transition: opacity var(--vm-feedback), height var(--vm-feedback), filter var(--vm-feedback);
+}
+.vm-linked > .vm-stacked { top: 3px }
+.vm-linked > .vm-total { opacity: .28; background: var(--vm-ink) }
+.vm-linked[data-vm-source] > .vm-travel { opacity: .24 }
+.vm-linked[data-vm-source] > .vm-total { opacity: .1 }
+.vm-linked[data-vm-source='0'] > .vm-band-0,
+.vm-linked[data-vm-source='1'] > .vm-band-1 {
+  opacity: 1;
+  height: 3px;
+  filter: brightness(1.16);
+}
+
+.vm-sources {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  min-width: 0;
+}
+.vm-source {
+  display: flex;
+  min-width: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--vm-source) 12%, transparent);
+  color: var(--vm-source);
+  transition: background-color var(--vm-feedback), box-shadow var(--vm-feedback);
+}
+.vm-source.vm-highlight {
+  background-color: color-mix(in srgb, var(--vm-source) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vm-source) 64%, transparent);
+}
+.vm-source > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--vm-slider-height, var(--vm-target));
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vm-source > .vm-amount {
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 2px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  transform: none;
+}
+.vm-source-name {
+  max-width: calc(100% + 4px);
+  letter-spacing: -.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vm-depth {
+  font-weight: 500;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vm-source:not(:only-child) { border-radius: 9px }
+.vm-source:not(:only-child) .vm-source-name { font-size: 12px }
+.vm-source:not(:only-child) .vm-depth { font-size: 11px }
+.vm-source > .vm-unlink {
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+  min-width: 36px;
+  border-left: 1px solid var(--vm-line);
+  border-radius: 0 12px 12px 0;
+}
+.vm-unlink::before, .vm-unlink::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.vm-unlink::after { transform: rotate(-45deg) }
+.vm-sources .vm-source > button:is(:hover, :active) {
+  background: color-mix(in srgb, var(--vm-ink) 7%, transparent);
+}
+.vm-source > button:focus-visible { outline: 2px solid var(--vm-focus); outline-offset: 1px }
+@media (pointer: coarse) {
+  .vm-source-name { font-size: 12px }
+  .vm-source > button { min-height: 44px }
+  .vm-source > .vm-unlink { min-width: 44px }
+}
+@media (forced-colors: active) {
+  .vm-slider:is(.vm-linked, .vm-baseline) > .vm-caption::after { content: none }
+  .vm-slider:is(.vm-linked, .vm-baseline):not(:has(> input[type='text']))::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .vm-linked:has(> .vm-live):not(:has(> input[type='text']))::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+    opacity: 1;
+  }
+  .vm-linked > .vm-travel { forced-color-adjust: none; background: Highlight }
+  .vm-linked[data-vm-source] > .vm-travel { opacity: .45 }
+  .vm-linked > .vm-live {
+    forced-color-adjust: none;
+    background: color-mix(in srgb, CanvasText 20%, Canvas);
+  }
+  .vm-source.vm-highlight { outline: 2px solid Highlight }
+  .vm-unlink::before, .vm-unlink::after { forced-color-adjust: none; background: ButtonText }
+}

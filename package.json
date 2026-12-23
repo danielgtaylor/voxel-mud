@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "node serve.mjs",
-    "test": "node --test mud.test.mjs worker.test.mjs",
+    "test": "node --test mud.test.mjs worker.test.mjs kit/tests/*.test.mjs",
+    "kit:new": "node kit/new.mjs",
+    "kit:sync": "node kit/sync.mjs",
     "previews": "node previews.mjs"
   }
 }

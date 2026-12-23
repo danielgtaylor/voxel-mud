@@ -1,0 +1,31 @@
+name: Kit for Mac
+on:
+  push:
+    branches: [main]
+    paths: ['kit/**', 'starter/**', '.github/workflows/kit-mac.yml']
+  pull_request:
+    paths: ['kit/**', 'starter/**', '.github/workflows/kit-mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check WebKit retry limits
+        run: |
+          swiftc kit/modules/native/Recovery.swift kit/tests/TestRecovery.swift -o "$RUNNER_TEMP/recovery"
+          "$RUNNER_TEMP/recovery"
+      - name: Package and launch a new project
+        run: |
+          npm run kit:new -- "$RUNNER_TEMP/orbit" Orbit
+          cd "$RUNNER_TEMP/orbit"
+          npm ci --ignore-scripts
+          npm run mac
+          build/Orbit.app/Contents/MacOS/Orbit --smoke

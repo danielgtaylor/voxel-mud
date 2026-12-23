@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-vm="rift">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>KitStudio</title>
+  <script type="module" src="./src/main.ts"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="./icon.svg" alt="">KitStudio</h1>
+    <div class="actions">
+      <button id="open">Open</button><input id="file" type="file" accept=".json" hidden>
+      <button id="copy">Save a copy</button>
+      <button id="export">Export SVG</button>
+    </div>
+  </header>
+  <main>
+    <div class="stage"><svg id="art" xmlns="http://www.w3.org/2000/svg" viewBox="-300 -300 600 600" role="img" aria-label="Overlapping loops of colored thread"></svg></div>
+    <section aria-label="Controls">
+      <div class="row"><h2>Threads</h2>
+        <button id="undo" aria-label="Undo" title="Undo" disabled></button>
+        <button id="redo" aria-label="Redo" title="Redo" disabled></button>
+      </div>
+      <div id="parameters"></div>
+      <button id="reset">Restore example</button>
+      <label class="row" id="drafts-row" hidden>Recover
+        <select id="drafts" aria-label="Recover a draft"></select>
+      </label>
+      <label class="row">Theme
+        <select id="theme"><option value="rift">Rift</option><option value="drip">Drip</option><option value="prism">Prism</option></select>
+      </label>
+    </section>
+  </main>
+  <footer><span role="status" id="status"></span><span id="offline"></span></footer>
+</body>
+</html>

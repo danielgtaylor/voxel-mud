@@ -4,6 +4,12 @@ Run `npm run dev` from this folder and open [the local page](http://127.0.0.1:47
 
 The [live launcher](https://voxelmud.com/) uses Cloudflare for HTTPS and GitHub Pages for hosting. The [Pages workflow](.github/workflows/pages.yml) tests pull requests and publishes the static site after tests pass on `main`.
 
+## VoxelMud Kit
+
+Start a new creative app with Node 24 and `npm run kit:new -- ../orbit Orbit`. Then run `npm ci` and `npm run dev` in the generated directory. The example includes editable artwork, the three themes, local drafts, undo, project files, SVG export, offline web and standalone builds, a Mac host and release workflows.
+
+Read the [design language](design/README.md), [interaction conventions](design/interactions.md) and [kit guide](kit/README.md). Each app owns its selected copies of the [shared source](kit/modules/). Check them with `npm run kit:sync -- --check ../synth2 ../drip ../visualizer`. The launcher still runs without installing any dependencies.
+
 ## Try it
 
 - Reload for a new creek, hills, trees, flowers and stones. Rift, Drip and Prism keep their places.

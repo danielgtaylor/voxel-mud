@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-vm="prism">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Linked sliders · VoxelMud Kit</title>
+  <link rel="stylesheet" href="../vmkit/theme.css">
+  <link rel="stylesheet" href="../vmkit/slider.css">
+  <link rel="stylesheet" href="../vmkit/linkedSlider.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; padding: 16px; min-height: 100dvh; display: grid; place-items: center;
+      background: var(--vm-canvas); color: var(--vm-ink); font: 500 14px/1.45 var(--vm-ui) }
+    main { width: min(100%, 484px); min-width: 0; --vm-target: 44px; --vm-slider-height: 44px;
+      --warm: #ffae86; --cool: #83e4ff; --pink: #efaaff }
+    [data-vm=drip] main { --warm: #943909; --cool: #005477; --pink: #77338a }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+    h1 { margin: 0; font: 650 clamp(19px, 5vw, 25px)/1.2 var(--vm-display); letter-spacing: -.035em }
+    p { color: var(--vm-muted); margin: 12px 0 18px }
+    header button, footer button, select { border: none; border-radius: var(--vm-control-radius);
+      background: var(--vm-control); color: inherit; font: inherit; min-height: 44px; padding: 0 14px; cursor: pointer }
+    header button { background: var(--vm-accent); color: var(--vm-on-accent); min-width: 78px }
+    section { padding: clamp(8px, 3vw, 16px); border: 1px solid var(--vm-line); border-radius: var(--vm-panel-radius);
+      background: var(--vm-panel); margin-bottom: 14px }
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(112px, 30vw, 142px); gap: 8px }
+    .row + .row { margin-top: 8px }
+    .vm-sources { width: 100% }
+    #edit:not(:empty) { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--vm-line) }
+    @media (max-width: 360px) { body { padding: 7px } .row { gap: 4px } }
+  </style>
+  <script type="module" src="./linked.ts"></script>
+</head>
+<body>
+  <main>
+    <header><h1>Linked sliders</h1><button id="play">Play</button></header>
+    <p>The bottom line marks your setting. The fill follows the live value. Drag a source sideways to adjust its range or tap it to edit the amount.</p>
+    <section aria-label="Parameters"><div id="controls"></div><div id="edit"></div></section>
+    <footer>
+      <select id="theme" aria-label="Theme"><option value="prism">Prism</option><option value="rift">Rift</option><option value="drip">Drip</option></select>
+      <button id="reset">Restore example</button>
+    </footer>
+  </main>
+</body>
+</html>
