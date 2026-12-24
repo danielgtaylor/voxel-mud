@@ -1,4 +1,4 @@
-import { grid, landscape, makeObjects, soil, tilt } from './objects.js'
+import { grid, landscape, makeObjects, soil, tilt, gull } from './objects.js'
 
 // A column is one world unit wide. i and j run along the two diagonals.
 const mix = (a, b, t) => a + (b - a) * t
@@ -195,9 +195,64 @@ const basalt = [0x74787d, 0x949695, 0x62686e, 0xa5a597]
 const maxParticles = 180
 const maxWaves = 5
 const threadSteps = 9
+const formation = [0, -.31, .32]
+
+// Pick open strips of sky above and below the tools, allowing for their
+// full travel on a splash. A very short window may only fit one flight path.
+function flyways({ width, height, plots }, { top = .3 * height, bottom = .9 * height } = {}) {
+  let upper = .45 * height, lower = .6 * height
+  let margin = Math.min(width / 4, height * .45)
+  for (const plot of plots) {
+    const lift = maxLift(plot)
+    upper = Math.min(upper, plot.y - (plot.id === 'prism' ? 1.4 : .8) * plot.size - lift)
+    lower = Math.max(lower, plot.y + .57 * plot.size + .65 * lift + (plot.id === 'prism' ? 34 : 46))
+    margin = Math.min(margin, Math.min(plot.x, width - plot.x) - Math.max(52, 1.4 * plot.size))
+  }
+  const lanes = []
+  for (const [a, b, edge] of [[lower, bottom, margin], [top, upper, 0]]) {
+    if (b - a < 32) continue
+    // Allow for the full wingspan, body bob and banking at the edge.
+    const pixel = Math.min(6, width / 123, height / 150, (b - a) / 26)
+    const turn = edge > 22 * pixel ? edge - 11 * pixel : 0
+    lanes.push({ y: (a + b) / 2, sway: (b - a) / 2 - 11.5 * pixel, pixel, turn })
+  }
+  return lanes
+}
+
+// A pair or small flock crosses in loose formation. Each pass starts and
+// ends offscreen, with a quiet interval before the next one.
+function flight(mud) {
+  const { time, width, seed, lanes } = mud
+  if (!lanes.length) return []
+  const duration = clamp(width / 100, 6, 15)
+  const clock = time / duration + .46 + .11 * hash(0, 71, seed)
+  const pass = Math.floor(clock / 1.5)
+  const lane = lanes[pass % lanes.length]
+  const dir = hash(pass, 72, seed) < .5 ? -1 : 1
+  const phase = hash(pass, 73, seed) * 2 * Math.PI
+  const birds = []
+  const spacing = Math.min(.135, lane.pixel * 23 / width)
+  const count = width < 560 || hash(pass, 74, seed) < .5 ? 2 : formation.length
+  for (let n = 0; n < count; n++) {
+    const t = time * (1 + .1 * n) + phase + n * .7
+    const u = clock - pass * 1.5 - .12 - spacing * (n + .105 * Math.sin(t + n))
+    if (u < -.1 || u > 1.1) continue
+    const pixel = lane.pixel * (1 - .15 * hash(n, pass + 75, seed))
+    const x = (dir > 0 ? u : 1 - u) * width
+    const bend = phase + u * 8 + n * .4
+    // Swoop in over the outer banks and level out before reaching a tool.
+    const arc = lane.turn ? clamp(1 - Math.min(x, width - x) / lane.turn, 0, 1) : 0
+    const y = lane.y + lane.sway * (.63 * Math.sin(bend) + formation[n]) - .32 * lane.turn * smooth(arc)
+    // The derivative of that path gives the heading of the bill and tail.
+    const slope = .63 * lane.sway * 8 * Math.cos(bend) / width +
+      Math.sign(.5 - u) * 1.92 * arc * (1 - arc)
+    birds.push({ x, y, pixel, dir, slope, t })
+  }
+  return birds
+}
 
 export class Mud {
-  constructor(width, height, plots = [], seed = 0) {
+  constructor(width, height, plots = [], seed = 0, sky) {
     this.width = width
     this.height = height
     this.seed = seed
@@ -206,6 +261,8 @@ export class Mud {
     this.particles = []
     this.waves = []
     this.plots = plots
+    this.lanes = flyways(this, sky)
+    this.birds = flight(this)
     const half = Math.ceil((width / this.dx + height / this.dy) / 4) + 24
     const n = this.size = half * 2 + 1
     const count = n * n
@@ -213,6 +270,7 @@ export class Mud {
     this.offset = new Float32Array(count)
     this.speed = new Float32Array(count)
     this.surface = new Float32Array(count)
+    this.shadows = new Float32Array(count)
     this.cells = []
     this.contacts = []
     this.details = []
@@ -275,9 +333,10 @@ export class Mud {
     this.scatterPlants()
     // One instanced draw. Three vec4s per column, leaf or flying clod.
     this.objects = makeObjects(this, plots)
-    // At most one in seven clods trails a thread, including at burst boundaries.
+    // At most one in seven clods trails a thread. Reserve space for every
+    // bird in the formation even if some are offscreen on the first frame.
     const capacity = this.cells.length + this.details.length + Math.ceil(this.channel.length) + maxParticles +
-      Math.ceil(maxParticles / 7) * threadSteps
+      Math.ceil(maxParticles / 7) * threadSteps + formation.length * 40
     this.data = new Float32Array(capacity * 12 + this.objects.length)
   }
 
@@ -517,6 +576,7 @@ export class Mud {
 
   tide(dt) {
     this.time += dt
+    this.birds = flight(this)
     const t = this.time
     for (const wave of this.waves) wave.radius = wave.age * (15 + 6 * wave.charge)
     for (const c of this.cells) {
@@ -574,8 +634,28 @@ export class Mud {
     return p
   }
 
+  // A soft patch of shade on the ground plane follows each bird across
+  // the terraces and water. Only visit the handful of tiles beneath it.
+  shadeBirds() {
+    const half = (this.size - 1) / 2
+    this.shadows.fill(0)
+    for (const { x, y, pixel } of this.birds) {
+      const across = (x - this.width / 2 - 2 * pixel) / this.dx
+      const along = (y + 12 * pixel + soil * this.rise - this.center) / this.dy
+      const a = (along + across) / 2, b = (along - across) / 2
+      const radius = Math.max(1.5, 12 * pixel / this.unit)
+      for (let i = Math.ceil(a - radius); i <= a + radius; i++) {
+        for (let j = Math.ceil(b - radius); j <= b + radius; j++) {
+          const d = ((i - a) ** 2 + (j - b) ** 2) / (radius * radius)
+          if (d < 1) this.shadows[(i + half) * this.size + j + half] += .32 * (1 - d) ** 2
+        }
+      }
+    }
+  }
+
   pack() {
     const { cells, surface: h, size: n, data } = this
+    this.shadeBirds()
     let p = 0
     for (let a = 0; a < cells.length; a++) {
       const { i, j, k, r, g, b, wet, shade } = cells[a]
@@ -584,7 +664,7 @@ export class Mud {
       data[p++] = j
       data[p++] = t
       data[p++] = 0 // Terrain walls terminate at their neighbors' exact heights.
-      const light = (shade + .39 * wet + (cells[a].flow?.light || 0)) / 255
+      const light = (shade + .39 * wet + (cells[a].flow?.light || 0)) * (1 - this.shadows[k]) / 255
       data[p++] = r * light
       data[p++] = g * light
       data[p++] = b * light
@@ -617,6 +697,7 @@ export class Mud {
       p = this.packCube(p, d.i, d.j, d.y, d.width / Math.sqrt(stretch), d.width * stretch, d.color)
     }
     p = this.objects.pack(data, p, this.time)
+    for (const bird of this.birds) p = gull(this, p, bird)
     return p / 12
   }
 
