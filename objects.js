@@ -40,6 +40,55 @@ export function layout(width, height, ids) {
   })
 }
 
+// Draw above the treetops in the same isometric pass as the terrain.
+// The body follows the flight tangent. Wings turn about the shoulders,
+// with a delayed stroke at the tips and a rest between bursts of flapping.
+export function gull(mud, p, { x, y, pixel, dir, slope, t }) {
+  const z = 20
+  const across = (x - mud.width / 2) / mud.dx
+  const along = (y + z * mud.rise - mud.center) / mud.dy
+  const scale = pixel / mud.unit
+  const yaw = Math.atan(slope / tilt)
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const flap = smoothFlap(t)
+  const bank = .18 * Math.sin(2.2 * t) - .5 * slope
+  const beat = 15 * t
+  const bob = .5 * Math.sin(2.6 * t) - .36 * Math.sin(beat) * flap
+  function cube(forward, side, up, width, height, color) {
+    const dx = dir * (c * forward - s * side) * scale * Math.SQRT1_2
+    const dy = (s * forward + c * side) * scale * Math.SQRT1_2
+    p = mud.packCube(p, (along + across) / 2 + dy + dx, (along - across) / 2 + dy - dx,
+      z + (up + bob + height / 2) * scale, width * scale, height * scale, color)
+  }
+  cube(-1.65, 0, 0, 1.95, 1.55, 0xb3c5dc)
+  cube(-.32, 0, 0, 2.66, 2.25, 0xfff7e1)
+  cube(1, 0, .06, 2.45, 2.25, 0xfffcf0)
+  cube(2.42, 0, .76, 2.2, 2.2, 0xfffdea)
+  cube(4.06, 0, .53, 1.53, .94, 0xff9911)
+  for (const side of [-1, 1]) {
+    cube(2.83, side * 1.04, 1.14, .69, .74, 0x14182e)
+    cube(-2.85, side * .52, .15, 1.36, .79, 0xf8f6ed)
+    cube(-3.82, side * .84, .28, 1.18, .62, 0xe2e8f4)
+    let reach = .92, lift = .4
+    for (let k = 0; k < 7; k++) {
+      const angle = .31 - .084 * k + .88 * flap * Math.sin(beat - .16 * k) + side * bank
+      reach += Math.cos(angle) * 1.1
+      lift += Math.sin(angle) * 1.1
+      const sweep = .52 - k * k * .084
+      cube(sweep, side * reach, lift, 1.6, 1.17,
+        k < 2 ? 0xfffef0 : k < 5 ? 0xc4d5e6 : 0x434764)
+      if (k < 5) cube(sweep - 1.3, side * reach, lift - .19, 1.4, .86,
+        k < 3 ? 0xa2b4cf : 0x58607d)
+    }
+  }
+  return p
+}
+
+function smoothFlap(t) {
+  const a = Math.max(0, Math.min(1, .6 + 1.2 * Math.sin(2.45 * t)))
+  return a * a * (3 - 2 * a)
+}
+
 // Average the pigment in linear light so the fine highlights survive at voxel scale.
 export function mosaic(pixels, width, height, resolution = 36) {
   const result = []

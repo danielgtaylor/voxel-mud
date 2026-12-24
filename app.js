@@ -275,7 +275,13 @@ function resize() {
     for (const key of ['x', 'y', 'size']) app.style.setProperty('--' + key, plot[key] + 'px')
     plot.icon = icons[i]
   }
-  mud = new Mud(width, height, plots, landscapeSeed)
+  // Measure the type once per layout so the birds can fly between the labels.
+  hint.hidden = false
+  mud = new Mud(width, height, plots, landscapeSeed, {
+    top: launcher.querySelector('p').getBoundingClientRect().bottom,
+    bottom: Math.min(document.querySelector('.author').getBoundingClientRect().top,
+      hint.getBoundingClientRect().top || height),
+  })
   try {
     scene = renderer(gl, mud)
     mud.tide(0)

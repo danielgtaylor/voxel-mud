@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Mud } from './mud.js'
-import { grid, keyAt, layout, mosaic, soil, tilt } from './objects.js'
+import { grid, gull, keyAt, layout, mosaic, soil, tilt } from './objects.js'
 
 test('all viewport edges have pickable mud, including phone and landscape sizes', () => {
   for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800], [3840, 1080]]) {
@@ -93,10 +93,10 @@ test('Rift and Drip share the primary size and Prism scales down in place', () =
   }
 })
 
-function scene(w, h, seed, count = 2) {
+function scene(w, h, seed, count = 2, sky) {
   const plots = layout(w, h, ['rift', 'drip', 'prism'].slice(0, count))
   plots[1].icon = mosaic(new Uint8ClampedArray(196 * 196 * 4).fill(255), 196, 196)
-  return new Mud(w, h, plots, seed)
+  return new Mud(w, h, plots, seed, sky)
 }
 
 test('a seed rebuilds the same landscape and changing it leaves the apps in place', () => {
@@ -112,6 +112,59 @@ test('a seed rebuilds the same landscape and changing it leaves the apps in plac
     assert.notDeepEqual(first.water, next.water)
     assert.notDeepEqual(trees(first), trees(next))
     assert.deepEqual(anchors(first), anchors(next))
+  }
+})
+
+test('gulls and shadows follow the scene clock and leave the ground interactive', () => {
+  const mud = scene(1280, 720, 123, 3)
+  mud.tide(0)
+  assert.ok(mud.birds.length >= 2)
+  const [bird] = mud.birds
+  const ground = mud.pick(bird.x, bird.y)
+  assert.ok(ground && mud.cells.includes(ground))
+  const first = mud.data.slice(0, mud.pack() * 12)
+  const shadows = mud.shadows.slice()
+  assert.ok(shadows.some(value => value > 0))
+  mud.tide(0)
+  assert.deepEqual(mud.data.slice(0, mud.pack() * 12), first)
+  mud.tide(.25)
+  assert.ok((mud.birds[0].x - bird.x) * bird.dir > 0)
+  assert.ok(mud.pack() * 12 <= mud.data.length)
+  assert.notDeepEqual(mud.shadows, shadows)
+})
+
+test('both flight paths keep even the wingtips clear of the launcher', () => {
+  for (const [w, h, top, bottom] of [[320,568,155,485], [390,844,230,760],
+    [768,1024,295,930], [844,390,95,336], [1280,720,204,645]]) {
+    // This formation banks close to the Prism label on the narrow phone.
+    const mud = scene(w, h, 0x406d39a, 3, { top, bottom })
+    let crossings = 0, clear = false
+    for (let frame = 0; frame < 160; frame++) {
+      mud.tide(.21)
+      if (!mud.birds.length) clear = true
+      for (const bird of mud.birds) {
+        crossings++
+        const length = gull(mud, 0, bird)
+        assert.ok(length <= 40 * 12)
+        for (let p = 0; p < length; p += 12) {
+          const [i, j, z, depth] = mud.data.subarray(p, p + 4)
+          const side = mud.data[p + 7]
+          const x = w / 2 + (i - j) * mud.dx
+          const y = mud.center + (i + j) * mud.dy - z * mud.rise
+          const above = y - side * mud.dy, below = y + side * mud.dy + depth * mud.rise
+          assert.ok(above >= top && below <= bottom, 'over text at ' + [w, h, frame])
+          for (const plot of mud.plots) {
+            const prism = plot.id === 'prism'
+            if (Math.abs(x - plot.x) > Math.max(50, plot.size * (prism ? 1.32 : 1)) + side * mud.dx) continue
+            const lift = plot.size * (plot.compact ? .15 : .36)
+            assert.ok(below < plot.y - plot.size * (prism ? 1.32 : .76) - lift ||
+              above > plot.y + .57 * plot.size + .65 * lift + (prism ? 34 : 46),
+              'over ' + plot.id + ' at ' + [w, h, frame])
+          }
+        }
+      }
+    }
+    assert.ok(crossings && clear, 'expected flocks with breaks between them')
   }
 })
 
