@@ -44,8 +44,9 @@ function setup(t, immediate = false) {
       if (saved.has(key)) return key
     },
   }
+  const registration = { scope }
   const self = {
-    registration: { scope },
+    registration,
     clients: { claim() {} },
     skipWaiting() { state.skipped = true },
     addEventListener(name, listener) { events[name] = listener },
@@ -56,7 +57,7 @@ function setup(t, immediate = false) {
     events[name]({ waitUntil(p) { result = p }, respondWith(p) { result = p }, ...data })
     return result
   }
-  return { dispatch, saved, state, code, build, dir }
+  return { dispatch, saved, state, code, build, dir, registration }
 }
 
 test('scope cleanup and GET routing leave unrelated apps and user files alone', async t => {
@@ -66,7 +67,8 @@ test('scope cleanup and GET routing leave unrelated apps and user files alone', 
   await dispatch('activate')
   assert.deepEqual(state.removed, [prefix + 'old'])
   const get = (path, method = 'GET') => dispatch('fetch', { request: new Request(scope + path, { method }) })
-  assert.equal(await get('?x=5#copy'), scope + 'index.html')
+  assert.equal(await get('?x=5#copy'), scope)
+  assert.equal(await get('index.html'), scope)
   assert.equal(await get('index.js?t=2'), scope + 'index.js')
   assert.equal(get('draft.json'), undefined)
   assert.equal(get('index.js', 'POST'), undefined)
@@ -87,7 +89,7 @@ test('a partial deploy blocks activation and offline confirmation retries evicte
   const check = () => dispatch('message', { data: 'check-offline', ports: [{ postMessage: x => answers.push(x) }] })
   await check()
   assert.equal(state.downloads, 2)
-  assert.deepEqual(state.requested, [scope + 'index.html', scope + 'index.js'])
+  assert.deepEqual(state.requested, [scope, scope + 'index.js'], 'the page is saved from the address it was opened at')
   saved.delete(scope + 'index.js')
   assert.equal(await dispatch('fetch', { request: new Request(scope + 'index.js') }), 'network')
   state.fail = true
@@ -99,17 +101,30 @@ test('a partial deploy blocks activation and offline confirmation retries evicte
   assert.deepEqual(state.requested, [scope + 'index.js'], 'only the missing file is fetched')
 })
 
+test('an offline check removes old versions, but not while a newer one is waiting', async t => {
+  const { dispatch, state, registration } = setup(t)
+  const check = () => dispatch('message', { data: 'check-offline', ports: [{ postMessage() {} }] })
+  registration.waiting = {}
+  await check()
+  assert.deepEqual(state.removed, [])
+  registration.waiting = null
+  await check()
+  assert.deepEqual(state.removed, [prefix + 'old'])
+})
+
 // Just enough of a page to drive registration, the reply port and visibility.
-function browser(t, { updated = async () => {} } = {}) {
-  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
-  const timers = []
-  const window = { isSecureContext: true, setTimeout: (run, delay) => { timers.push({ run, delay }) } }
-  const state = { timers, updates: 0, port: undefined }
+function browser(t, { updated = async () => {}, register = async () => {} } = {}) {
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible', baseURI: scope })
+  const window = Object.assign(new EventTarget(), { isSecureContext: true })
+  const state = { updates: 0, registered: 0, asked: 0, port: undefined }
   const registration = Object.assign(new EventTarget(), {
     scope, active: null, waiting: null, installing: null,
     update() { state.updates++; return updated() },
   })
-  const worker = { postMessage(_, [port]) { state.port = port } }
+  const worker = {
+    scriptURL: scope + 'offline.js',
+    postMessage(_, [port]) { state.asked++; state.port = port },
+  }
   let activate
   const ready = new Promise(resolve => {
     activate = () => { registration.active = worker; resolve(registration) }
@@ -117,7 +132,11 @@ function browser(t, { updated = async () => {} } = {}) {
   const previous = navigator.serviceWorker
   Object.assign(globalThis, { window, document })
   Object.defineProperty(navigator, 'serviceWorker', {
-    configurable: true, value: { ready, register: async () => registration },
+    configurable: true, value: {
+      ready,
+      async register() { state.registered++; await register(); return registration },
+      async getRegistration() { return registration.active ? registration : undefined },
+    },
   })
   t.after(() => {
     state.port?.close()
@@ -130,7 +149,17 @@ function browser(t, { updated = async () => {} } = {}) {
     document.dispatchEvent(new Event('visibilitychange'))
     await settle()
   }
-  return { state, registration, activate, show }
+  function online() { window.dispatchEvent(new Event('online')) }
+  // A worker as registration.installing, and a way to move it on.
+  function install() {
+    const worker = registration.installing = Object.assign(new EventTarget(), { state: 'installing' })
+    return next => {
+      worker.state = next
+      registration.installing = null
+      worker.dispatchEvent(new Event('statechange'))
+    }
+  }
+  return { state, registration, activate, show, online, install }
 }
 const settle = () => new Promise(resolve => setImmediate(resolve))
 async function until(check) {
@@ -138,33 +167,117 @@ async function until(check) {
   assert.ok(check())
 }
 
-test('a slow install keeps preparing and a late answer corrects the timeout', async t => {
+test('a slow install or repair keeps preparing until the worker answers', async t => {
   const { state, activate } = browser(t)
   const reports = []
   const stop = watchOffline('offline.js', x => reports.push(x))
   await settle()
-  assert.equal(state.timers.length, 0, 'the limit starts with the check, not the install')
-  assert.equal(reports.at(-1), 'preparing')
   activate()
+  await until(() => state.port)
+  assert.deepEqual(reports, ['preparing'])
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  assert.deepEqual(reports, ['preparing', 'ready'])
+  stop()
+})
+
+test('a worker from an earlier visit answers when registering fails or never settles', async t => {
+  for (const register of [async () => { throw TypeError('Offline') }, () => new Promise(() => {})]) {
+    const { state, activate } = browser(t, { register })
+    const reports = []
+    activate()
+    const stop = watchOffline('./offline.js', x => reports.push(x))
+    await until(() => state.port)
+    state.port.postMessage(true)
+    await until(() => reports.at(-1) === 'ready')
+    assert.deepEqual(reports, ['preparing', 'ready'])
+    stop()
+  }
+})
+
+test('the worker of another app on the same page address is not used', async t => {
+  const { state, activate } = browser(t, { register: async () => { throw TypeError('Offline') } })
+  const reports = []
+  activate()
+  const stop = watchOffline('./other.js', x => reports.push(x))
+  await until(() => reports.at(-1) === 'unavailable')
+  assert.equal(state.asked, 0)
+  stop()
+})
+
+test('a first install that lost its connection starts again when it returns', async t => {
+  let offline = false
+  const { state, activate, show, online, install } = browser(t, {
+    register: async () => { if (offline) throw TypeError('Offline') },
+  })
+  const reports = []
+  const move = install()
+  const stop = watchOffline('offline.js', x => reports.push(x))
   await settle()
-  assert.deepEqual(state.timers.map(x => x.delay), [30000])
-  state.timers[0].run()
+  await show()
+  assert.equal(state.registered, 1, 'a running install is left alone')
+  move('redundant')
   assert.equal(reports.at(-1), 'unavailable')
+  offline = true
+  await show()
+  assert.equal(state.registered, 2)
+  assert.deepEqual(reports, ['preparing', 'unavailable'], 'another failed attempt is not reported')
+  offline = false
+  online()
+  await until(() => reports.at(-1) === 'preparing')
+  activate()
+  await until(() => state.port)
+  for (let i = 0; i < 5; i++) await settle()
+  assert.equal(state.asked, 1, 'only the last attempt asks')
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  stop()
+  online()
+  assert.equal(state.registered, 3)
+})
+
+test('a repair that lost its connection is tried again when it returns', async t => {
+  const { state, activate, online } = browser(t)
+  const reports = []
+  activate()
+  const stop = watchOffline('offline.js', x => reports.push(x))
+  await until(() => state.port)
+  state.port.postMessage(false)
+  await until(() => reports.at(-1) === 'unavailable')
+  online()
+  assert.equal(state.asked, 2)
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  assert.equal(state.registered, 1)
+  stop()
+})
+
+test('a new worker is asked when the one before it could not answer', async t => {
+  const { state, registration, activate, install } = browser(t)
+  const reports = []
+  activate()
+  const stop = watchOffline('offline.js', x => reports.push(x))
+  await until(() => state.port)
+  state.port.close()
+  const move = install()
+  registration.dispatchEvent(new Event('updatefound'))
+  move('activated')
+  assert.equal(state.asked, 2)
   state.port.postMessage(true)
   await until(() => reports.at(-1) === 'ready')
   stop()
 })
 
 test('stopping silences late answers and visibility checks', async t => {
-  const { state, activate, show } = browser(t)
+  const { state, activate, show, online } = browser(t)
   const reports = []
   const stop = watchOffline('offline.js', x => reports.push(x))
   activate()
-  await settle()
+  await until(() => state.port)
   stop()
   const count = reports.length
   state.port.postMessage(true)
-  state.timers[0].run()
+  online()
   await show()
   for (let i = 0; i < 5; i++) await settle()
   assert.equal(reports.length, count)
