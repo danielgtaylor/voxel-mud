@@ -5,6 +5,8 @@ const mix = (a, b, t) => a + (b - a) * t
 const clamp = (x, lo, hi) => Math.min(Math.max(x, lo), hi)
 const smooth = t => t * t * (3 - 2 * t)
 const maxLift = plot => plot.size * (plot.compact ? .15 : .36)
+const waterHeight = .72
+const waterDrop = .66
 
 function hash(i, j, seed) {
   let x = Math.imul(i, 1597334677) ^ Math.imul(j, 3812015801) ^ Math.imul(seed, 2798796415)
@@ -75,20 +77,78 @@ function route(length, span, preferred, clearance) {
   return path
 }
 
+// Wrap the middle plot in two channels. With a second row the middle plot
+// is Prism, so the inlet passes between the upper tools before dividing.
+function fork(w, h, bounds, preferred, phase, clearance) {
+  const [left, island, right] = [...bounds].sort((a, b) => a.x - b.x)
+  const stacked = island.compact
+  const split = stacked ? (left.bottom + island.top) / 2 : h * (.275 + .045 * Math.sin(phase))
+  const join = Math.max(island.bottom + 4, h * (.835 + .04 * Math.cos(phase)))
+  if (split + 1.5 > island.top || join > h - 2 || (stacked && left.top <= 3)) return null
+  const startX = island.x + (stacked ? 0 : w * .055 * Math.cos(phase))
+  const endX = island.x + w * .055 * Math.sin(phase)
+  const approach = stacked ? left.top - 3 : split
+  const ripple = stacked ? clamp(startX - left.x - left.half - 2, 0, 1.6) : 0
+  const inlet = [], outlet = []
+  for (let row = 0; row < split; row++) {
+    const drift = smooth(clamp(row / approach, 0, 1))
+    const x = mix(preferred(row / h), startX, drift) + ripple * drift * Math.sin((row - split) * .42)
+    inlet.push({ x, row })
+  }
+  for (let row = Math.floor(join) + 1; row <= Math.ceil(h); row++) {
+    const drift = smooth(clamp((row - join) / (h - join), 0, 1))
+    outlet.push({ x: mix(endX, preferred(row / h), .65 * drift), row })
+  }
+
+  function arm(side, outer) {
+    const inner = island.x + side * island.half
+    const center = (inner + outer) / 2
+    const swing = clamp(Math.abs(outer - inner) / 2 - 2, 0, 1.45)
+    const bend = row => center + swing * Math.sin(row * .32 + phase + side)
+    const points = [{ x: startX, row: split }]
+    // Round the two corners with horizontal tangents at the junctions
+    // and vertical tangents as the current turns past the island.
+    const curve = stacked ? 3 : 2
+    for (let i = 1; i < 12; i++) {
+      const t = i / 12
+      points.push({ x: mix(bend(island.top), startX, (1 - t) ** curve),
+        row: mix(split, island.top, t ** curve) })
+    }
+    for (let row = island.top; row < island.bottom; row++) points.push({ x: bend(row), row })
+    for (let i = 0; i < 12; i++) {
+      const t = i / 12
+      points.push({ x: mix(bend(island.bottom), endX, t * t),
+        row: mix(join, island.bottom, (1 - t) ** 2) })
+    }
+    points.push({ x: endX, row: join })
+    return points
+  }
+  const a = arm(-1, stacked ? 0 : left.x + left.half)
+  const b = arm(1, stacked ? w : right.x - right.half)
+  const paths = [[...inlet, ...a, ...outlet], b]
+  // Keep the ordinary route if either bend would squeeze through a label.
+  if (paths.some(path => path.some(({ x, row }) => clearance(x, row) < 1.5))) return null
+  return paths
+}
+
 // Measure both the creek and the projected app silhouettes in ground units.
 function creek({ width, height, unit, center, rise, seed, plots }) {
   const w = width / unit, h = height / (tilt * unit)
   const origin = (center - rise * soil) / (unit * tilt)
+  // Invert the waterline projection so both banks clear the full label
+  // even when only a few rows separate it from the next app.
+  const waterRow = y => (y - (soil - waterHeight) * rise) / (1 + waterDrop * rise / height) / (unit * tilt)
   const bounds = plots.map(p => {
     const prism = p.id === 'prism'
     const travel = maxLift(p)
     // Reserve the object, its moving label and the full sweep of Prism's
     // light. Water sits lower than the app, so allow for the camera tilt.
     return {
+      compact: p.compact,
       x: p.x / unit,
-      half: Math.max(p.size * (prism ? 1.4 : 1), 52) / unit,
-      top: (p.y - p.size * (prism ? 1.4 : .8) - travel - soil * rise) / (unit * tilt),
-      bottom: (p.y + .57 * p.size + 46 + .65 * travel) / (unit * tilt),
+      half: Math.max(p.size * (prism ? 1.4 : 1), 50) / unit,
+      top: waterRow(p.y - p.size * (prism ? 1.4 : .8) - travel),
+      bottom: waterRow(p.y + .57 * p.size + 44 + .65 * travel),
     }
   })
   function clearance(x, row) {
@@ -96,9 +156,9 @@ function creek({ width, height, unit, center, rise, seed, plots }) {
     for (const b of bounds) {
       const dx = Math.max(0, Math.abs(x - b.x) - b.half)
       const dy = Math.max(0, b.top - row, row - b.bottom)
-      distance = Math.min(distance, dx * dx + dy * dy)
+      distance = Math.min(distance, Math.max(dx, dy))
     }
-    return Math.sqrt(distance)
+    return distance
   }
   // Start and finish on either side, leaving dry corners for the pines.
   const reach = width < height ? .245 : .32
@@ -116,49 +176,73 @@ function creek({ width, height, unit, center, rise, seed, plots }) {
     const amplitude = mix(.042, .012, enter - leave)
     return w * (u + amplitude * Math.sin(v * frequency + phase))
   }
-  // On narrow phones there may be no continuous gap between the tools.
-  // In that case let the creek wind across the foreground instead.
-  const down = route(h, w, preferred, clearance)
-  const path = down ?? route(w, h,
-    u => h * (.85 + .085 * Math.sin(phase + u * frequency * .38)),
-    (row, x) => clearance(x, row))
-  // A collapsed window may have no open ground in either direction.
-  if (!path) return { points: [], length: 0, sample: () => ({ bank: 4 }) }
-  const points = []
-  let length = 0
-  // Extend straight offscreen to prevent isolated tiles at the mesh boundary.
-  const start = -12
-  for (let n = start; n < path.length + 16; n++) {
-    const lane = path[clamp(n, 0, path.length - 1)]
-    const x = down ? lane : n
-    const row = down ? n : lane
-    const prev = points.at(-1)
-    if (prev) length += Math.hypot(x - prev.x, row - prev.row)
-    const i = (row - origin + x - w / 2) * Math.SQRT1_2
-    const j = (row - origin - x + w / 2) * Math.SQRT1_2
-    points.push({ x, row, length, i, j })
+  const tryFork = plots.length === 3 && hash(4, 1, seed) < .45
+  let paths = tryFork ? fork(w, h, bounds, preferred, phase, clearance) : null
+  let vertical = true
+  if (!paths) {
+    // On narrow phones the only open route may be across the foreground.
+    const down = route(h, w, preferred, clearance)
+    const path = down ?? route(w, h,
+      u => h * (.85 + .085 * Math.sin(phase + u * frequency * .38)),
+      (row, x) => clearance(x, row))
+    if (!path) return { streams: [], length: 0, sample: () => ({ bank: 4 }) }
+    vertical = !!down
+    paths = [Array.from(path, (lane, n) => down ? { x: lane, row: n } : { x: n, row: lane })]
   }
+  // Only the main stream extends offscreen. The second starts and stops
+  // exactly at the junctions, including its moving foam.
+  const axis = vertical ? 'row' : 'x'
+  const main = paths[0]
+  main.unshift({ ...main[0], [axis]: -12 })
+  main.push({ ...main.at(-1), [axis]: main.at(-1)[axis] + 16 })
+  // Index nearby segments once. The two arms can pass through the same
+  // row, and a tight turn can have several short segments within one tile.
+  const rows = new Map()
+  const streams = paths.map(points => {
+    let length = 0
+    for (const [n, p] of points.entries()) {
+      const prev = points[n - 1]
+      if (prev) {
+        const dx = p.x - prev.x, dy = p.row - prev.row
+        const span = Math.hypot(dx, dy)
+        const segment = { x: prev.x, y: prev.row, dx: dx / span, dy: dy / span, span, length }
+        for (let r = Math.floor(prev[axis]) - 7; r <= Math.floor(p[axis]) + 7; r++) {
+          if (!rows.has(r)) rows.set(r, [])
+          rows.get(r).push(segment)
+        }
+        length += span
+      }
+      p.length = length
+      p.i = (p.row - origin + p.x - w / 2) * Math.SQRT1_2
+      p.j = (p.row - origin - p.x + w / 2) * Math.SQRT1_2
+    }
+    return { points, length }
+  })
+  const branch = paths[1]
   function sample(x, y) {
     let distance = Infinity, along = 0, across = 0
     const row = y / (unit * tilt)
-    const near = Math.floor(down ? row : x / unit) - start
-    for (let s = Math.max(1, near - 7); s <= Math.min(points.length - 1, near + 8); s++) {
-      const a = points[s - 1], b = points[s]
-      const dx = b.x - a.x, dy = b.row - a.row, u = x / unit - a.x, v = row - a.row
-      const t = clamp((u * dx + v * dy) / (dx * dx + dy * dy), 0, 1)
+    const nearby = rows.get(Math.floor(vertical ? row : x / unit))
+    if (!nearby) return { bank: 4 }
+    for (const segment of nearby) {
+      const { dx, dy } = segment
+      const u = x / unit - segment.x, v = row - segment.y
+      const t = clamp(u * dx + v * dy, 0, segment.span)
       const d = (u - dx * t) ** 2 + (v - dy * t) ** 2
       if (d >= distance) continue
       distance = d
-      along = mix(a.length, b.length, t)
-      across = (dy * u - dx * v) / (b.length - a.length)
+      along = segment.length + t
+      across = dy * u - dx * v
     }
-    const radius = clamp(w * .042, 1.74, 2.1) + .3 * Math.sin(along * .47 + phase) + .16 * Math.sin(along * .91)
+    const divided = branch && row > branch[0].row && row < branch.at(-1).row
+    const radius = clamp(w * .042, 1.74, 2.1) * (divided ? .8 : 1) +
+      .3 * Math.sin(along * .47 + phase) + .16 * Math.sin(along * .91)
     // A voxel extends half a diagonal beyond its center. Taper the outer
     // bank in tight bends so even the tile edges leave the silhouettes dry.
-    const bank = Math.max(Math.sqrt(distance) - radius, .82 - clearance(x / unit, row))
+    const bank = Math.max(Math.sqrt(distance) - radius, .78 - clearance(x / unit, row))
     return { bank, along, across }
   }
-  return { points, sample, length }
+  return { streams, sample, length: streams.reduce((total, s) => total + s.length, 0) }
 }
 
 // Scatter plants around these regions to frame the lettering and tools.
@@ -288,7 +372,7 @@ export class Mud {
         const k = (i + half) * n + j + half
         const v = y - this.rise * soil
         const { bank, along, across } = this.channel.sample(x, v)
-        const waterline = .72 - .66 * v / height
+        const waterline = waterHeight - waterDrop * v / height
         const slope = bank < 0 ? 0 : .44 + bank * .26 + .24 * hash(i, j, seed + 81)
         const base = mix(waterline + slope, bed(i, j, x / width, y / height, seed),
           smooth(clamp(bank / 4, 0, 1)))
@@ -611,7 +695,11 @@ export class Mud {
   // Each little train of foam travels at constant speed around the bends.
   // Sample the same moving surface as the rocks so it rides a splash too.
   packFoam(p) {
-    const { points, length } = this.channel
+    for (const stream of this.channel.streams) p = this.packStream(p, stream)
+    return p
+  }
+
+  packStream(p, { points, length }) {
     const half = (this.size - 1) / 2
     let index = 1
     for (let d = this.time * 3.4 % 4.8; d < length; d += 4.8) {

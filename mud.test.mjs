@@ -81,15 +81,12 @@ test('two to six objects fit in the viewport with separate hit areas', () => {
   }
 })
 
-test('Rift and Drip share the primary size and Prism scales down in place', () => {
-  for (const [w, h] of [[320,568], [390,844], [768,1024], [844,390], [1280,720]]) {
-    const slots = layout(w, h, ['rift', 'drip', 'tool'])
+test('all three tools use the original Prism scale', () => {
+  for (const [w, h, size] of [[320,568,30], [390,844,46], [768,1024,65], [844,390,33], [1280,720,62]]) {
     const [rift, drip, prism] = layout(w, h, ['rift', 'drip', 'prism'])
-    assert.deepEqual([rift, drip], slots.slice(0, 2))
-    assert.equal(rift.size, drip.size)
-    assert.equal(prism.x, slots[2].x)
-    assert.equal(prism.y, slots[2].y)
-    assert.ok(prism.size >= rift.size * .5 && prism.size <= rift.size * .7)
+    assert.equal(Math.round(prism.size), size)
+    assert.equal(rift.size, prism.size)
+    assert.equal(drip.size, prism.size)
   }
 })
 
@@ -395,7 +392,7 @@ test('the creek stays connected from edge to edge around two or three apps', () 
     assert.equal(connected.size, wet.length, 'disconnected water at ' + [w, h, seed])
     // The foam follows the centerline. Check that it never cuts over land.
     const offset = (mud.size - 1) / 2
-    for (const p of mud.channel.points) {
+    for (const p of mud.channel.streams.flatMap(stream => stream.points)) {
       if (p.x < 0 || p.x * mud.unit > w || p.row < 0 || p.row * mud.unit * tilt > h) continue
       const k = (Math.round(p.i) + offset) * mud.size + Math.round(p.j) + offset
       assert.ok(mud.water.has(k), 'dry centerline at ' + [w, h, seed, p.x, p.row])
@@ -422,6 +419,34 @@ test('the creek stays connected from edge to edge around two or three apps', () 
         assert.equal(mud.pick(x, y).shelter, 1, 'hidden tool at ' + [w, h, seed])
       }
     }
+  }
+})
+
+test('some landscapes divide around the middle tool and carry foam down both arms', () => {
+  for (const [w, h] of [[320,568], [390,844], [768,1024], [844,390], [1280,720], [1920,1080]]) {
+    const single = scene(w, h, 1, 3)
+    const mud = scene(w, h, 2, 3)
+    assert.equal(single.channel.streams.length, 1)
+    assert.equal(mud.channel.streams.length, 2)
+    const [main, branch] = mud.channel.streams
+    const [left, island, right] = [...mud.plots].sort((a, b) => a.x - b.x)
+    for (const junction of [branch.points[0], branch.points.at(-1)]) {
+      assert.ok(main.points.some(p => p.x === junction.x && p.row === junction.row))
+    }
+    const atHeight = (stream, plot) => stream.points.reduce((best, p) =>
+      Math.abs(p.i + p.j - plot.i - plot.j) < Math.abs(best.i + best.j - plot.i - plot.j) ? p : best).x * mud.unit
+    const a = atHeight(main, island), b = atHeight(branch, island)
+    assert.ok(a < island.x && island.x < b)
+    if (island.compact) {
+      const inlet = atHeight(main, left)
+      assert.ok(left.x < inlet && inlet < right.x)
+    } else {
+      assert.ok(left.x < a && b < right.x)
+    }
+    mud.tide(.2)
+    assert.ok(mud.packStream(0, main) > 0)
+    assert.ok(mud.packStream(0, branch) > 0)
+    assert.ok(mud.pack() * 12 <= mud.data.length && mud.data.every(Number.isFinite))
   }
 })
 

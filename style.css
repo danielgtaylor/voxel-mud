@@ -84,8 +84,7 @@ nav {
   border-radius: 22%;
   box-shadow: inset 0 1px #ffe8b0a8, 0 6px 12px #14070566;
 }
-.plot img { width: min(25vw, 18vh); height: auto }
-.plot[data-app="prism"] img { width: min(15vw, 10.8vh) }
+.plot img { width: min(15vw, 10.8vh); height: auto }
 .ready nav { inset: 0; display: block }
 .ready .plot img { display: none }
 .ready .plot {
@@ -93,7 +92,7 @@ nav {
   will-change: transform;
   left: var(--x);
   top: calc(var(--y) - var(--size) * .76);
-  width: calc(var(--size) * 1.92);
+  width: max(80px, var(--size) * 1.92);
   padding-top: calc(var(--size) * 1.33);
   transform: translate(-50%, var(--shift-y, 0px));
   touch-action: none;
@@ -135,6 +134,7 @@ nav {
 }
 .plot span {
   display: flex;
+  min-width: 5.1em;
   align-items: center;
   justify-content: center;
   gap: .4em;
@@ -143,16 +143,13 @@ nav {
   border: 1px solid var(--highlight);
   border-radius: .76em;
   box-shadow: inset 0 1px #fff8, 0 3px var(--edge), 0 6px #210e0b99, 0 8px 18px #1d07095c;
-  padding: .38em .6em .4em .86em;
-  font-size: clamp(16px, min(1.5vw, 2.32vh), 20px);
+  padding: .3em .55em .33em .75em;
+  font-size: clamp(14px, min(1.3vw, 1.95vh), 16px);
   letter-spacing: -.04em;
   transition: transform .2s, filter .2s;
 }
 .plot svg { color: inherit; width: .79em; height: .79em; stroke-width: 3.1 }
-.ready .compact span { font-size: clamp(16px, calc(var(--size) * .24), 18px) }
 .plot[data-app="prism"] span {
-  font-size: clamp(14px, min(1.3vw, 1.95vh), 16px);
-  padding: .3em .55em .33em .75em;
   background: linear-gradient(#ffe3eb, #e7acc2);
   box-shadow: inset 0 1px #fff8, 0 2px #ae5276, 0 4px #210e0b99;
 }
@@ -206,7 +203,6 @@ footer {
   color: #ffebcf;
 }
 .hint svg { width: 18px; fill: currentColor; stroke: none }
-i { font-style: normal }
 
 dialog {
   position: fixed;
@@ -298,10 +294,9 @@ figcaption svg { width: 19px; height: 19px }
   h1 { width: min(87vw, 49dvh); margin-top: max(78px, 13dvh) }
   #launcher p { font-size: clamp(15px, 4vw, 19px) }
   footer { justify-content: center }
-  .hint { bottom: 50px; font-size: 14px; gap: 7px }
+  .hint { bottom: 50px; font-size: 14px }
   .hint svg { display: none }
   .author { font-size: 14px; gap: 6px }
-  .plot span { font-size: clamp(15px, 4vw, 18px) }
 }
 @media (max-height: 650px) and (orientation: portrait) {
   h1 { width: min(79vw, 43dvh); margin-top: 67px }
@@ -311,7 +306,6 @@ figcaption svg { width: 19px; height: 19px }
   h1 { width: min(42vw, 56dvh); margin-top: 4dvh }
   #launcher p { margin-top: 4px; font-size: 14px }
   .hint { bottom: auto; font-size: 13px }
-  .plot span { font-size: 16px }
   footer { bottom: 10px; justify-content: flex-start }
 }
 @media (max-width: 690px) and (orientation: landscape) {
@@ -322,9 +316,6 @@ figcaption svg { width: 19px; height: 19px }
   .controls { gap: 5px }
   .author, .hint { font-size: 13px }
   .hint svg { display: none }
-}
-@media (max-width: 365px) {
-  .hint span:first-of-type, .hint i { display: none }
 }
 @media (max-width: 455px), (max-height: 730px) {
   article { padding: 18px }

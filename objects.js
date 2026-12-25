@@ -31,11 +31,10 @@ export function layout(width, height, ids) {
     const origin = center - rise * soil
     const across = Math.round(side * spacing / dx)
     const along = 2 * Math.round(((targetY - origin) / dy + across) / 2) - across
-    // Keep the anchors on the same grid. Prism's glass and light extend
-    // well past its stand, so give the visualizer a smaller footprint.
+    // Size the models independently of the spacing and grid anchors.
     return { id, x: width / 2 + across * dx, y: origin + along * dy,
       i: (along + across) / 2, j: (along - across) / 2,
-      lift: 0, velocity: 0, size: id === 'prism' ? size * .6 : size,
+      lift: 0, velocity: 0, size: size * .6,
       angle: side > 0 ? Math.PI / 4 : -Math.PI / 4, compact: rows > 1 }
   })
 }
@@ -139,10 +138,8 @@ export function landscape(plots, x, y, ground, unit) {
     const gap = (Math.max(a, b) - .77) * plot.size / unit
     ceiling = Math.min(ceiling, soil + .8 * Math.max(0, gap - 1))
     const d = Math.max(a, b) + .16 * Math.min(a, b) ** 2
-    // Flatten the full half-cell under the smaller Prism stand so its
-    // front corners don't ride two different terrain heights.
-    const margin = plot.id === 'prism' ? .5 : .36
-    const edge = .77 + unit * margin / plot.size - d
+    // Flatten the full half-cell under each small stand.
+    const edge = .77 + unit * .5 / plot.size - d
     const blend = Math.max(0, Math.min(1, 1 + edge * 1.6))
     if (blend <= shelter) continue
     lot = i

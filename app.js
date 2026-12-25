@@ -60,8 +60,11 @@ sound.addEventListener('click', () => {
 let mud, scene, last, press, sweep, animation, scale, icons, draggedLink
 let lastFrame = 0, elapsed = 0, energy = 0
 let paused = reduced.matches
-// Reuse this landscape when the canvas resizes or WebGL is restored.
-const landscapeSeed = Math.floor(Math.random() * 2 ** 32)
+// Local previews can share a particular landscape. Normal visits always
+// pick a new seed and keep it across resizes and WebGL recovery.
+const previewSeed = ['localhost', '127.0.0.1'].includes(location.hostname) &&
+  new URLSearchParams(location.search).get('seed')
+const landscapeSeed = /^\d{1,10}$/.test(previewSeed) ? Number(previewSeed) >>> 0 : Math.floor(Math.random() * 2 ** 32)
 const gl = canvas.getContext('webgl2', { antialias: true })
 
 function paint() {
@@ -271,7 +274,6 @@ function resize() {
   const plots = layout(width, height, apps.map(app => app.dataset.app))
   for (const [i, plot] of plots.entries()) {
     const app = apps[i]
-    app.classList.toggle('compact', plot.compact)
     for (const key of ['x', 'y', 'size']) app.style.setProperty('--' + key, plot[key] + 'px')
     plot.icon = icons[i]
   }
