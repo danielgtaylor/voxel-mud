@@ -1,4 +1,4 @@
-import { beginGesture, dragPointer, touchAxis } from './controls.ts'
+import { beginGesture, dragPointer, fineTravel, touchAxis } from './controls.ts'
 
 export interface SliderSource {
   label: string
@@ -204,20 +204,23 @@ export function linkSlider(root: HTMLElement, options: LinkOptions) {
       if (!disabled() && (!dragged || e.detail === 0)) options.inspect?.(i)
     }
     button.onpointerdown = down => {
-      if (disabled() || held >= 0 || !down.isPrimary || down.button !== 0) return
+      if (disabled() || held >= 0 || down.button !== 0) return
       held = i
       keyboard = -1
       highlight()
       dragged = false
       begin = beginGesture(options.before)
       const start = source.depth
+      const mouse = down.pointerType === 'mouse'
+      const travel = fineTravel(down.clientX, mouse && down.shiftKey, -100 - start, 100 - start)
       let axis: 'x' | 'y' | undefined
       dragPointer(button, down, (dx, dy, event) => {
         if (destroyed) return
-        axis ??= touchAxis(dx, dy, down.pointerType === 'mouse' ? 5 : 8)
+        const moved = travel(event.clientX, mouse && event.shiftKey)
+        axis ??= touchAxis(dx, dy, mouse ? 5 : 8)
         if (!axis) return
         dragged = true
-        if (axis === 'x') edit(start + Math.round(dx * (event.shiftKey ? .25 : 1)))
+        if (axis === 'x') edit(start + Math.round(moved))
       }, () => {
         if (destroyed) return
         held = -1

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { position, parameter, touchAxis, beginGesture, trackpadForce, dragPointer } from '../modules/web/controls.ts'
+import { position, parameter, touchAxis, beginGesture, trackpadForce, dragPointer, fineTravel } from '../modules/web/controls.ts'
 import { saveFile, shareFile } from '../modules/web/files.ts'
 
 test('scales stay bounded, preserve endpoints and round trip', () => {
@@ -34,6 +34,21 @@ test('one history marker per changed gesture, none on pointer down', () => {
   move()
   move()
   assert.equal(marks, 1)
+})
+
+test('fine travel starts relative and never jumps when Shift changes', () => {
+  const travel = fineTravel(10, false, -50, 50)
+  assert.equal(travel(30, false), 20)
+  assert.equal(travel(30, true), 20)
+  assert.equal(travel(50, true), 25)
+  assert.equal(travel(50, false), 25)
+  assert.equal(travel(60, false), 35)
+  // Overshoot follows the pointer back, but isn't magnified by fine mode.
+  assert.equal(travel(125, false), 100)
+  assert.equal(travel(75, false), 50)
+  assert.equal(travel(125, false), 100)
+  assert.equal(travel(121, true), 49)
+  assert.equal(fineTravel(0, true, -50, 50)(8, true), 2)
 })
 
 test('capture ignores other pointers and releases once even when interrupted', () => {

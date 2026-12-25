@@ -11,6 +11,9 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
   var window: NSWindow!
   var checking = false
   var asking = false
+  var stopped = false
+  var attempt = 0
+  var quitTimer: Timer?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let config = WKWebViewConfiguration()
@@ -33,6 +36,13 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
       let menu = NSMenu(title: "KitStudio")
       menu.addItem(withTitle: "Quit KitStudio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
       bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = menu
+      // Text fields need these for the usual shortcuts. The page handles undo.
+      let edit = NSMenu(title: "Edit")
+      edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+      edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+      edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+      edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+      bar.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
       NSApp.mainMenu = bar
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
@@ -47,25 +57,54 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard !checking else { return .terminateLater }
+    // The page has already stopped, so there is nothing left to flush.
+    if asking { return .terminateNow }
     checking = true
+    stopped = false
+    attempt += 1
+    let current = attempt
+    // An unresponsive page never answers. Ask instead of waiting forever. The
+    // common modes keep the timer running while AppKit waits for the reply.
+    let timer = Timer(timeInterval: 5, target: self, selector: #selector(saveTimedOut),
+      userInfo: nil, repeats: false)
+    quitTimer = timer
+    RunLoop.main.add(timer, forMode: .common)
     web.evaluateJavaScript("window.flushDraft()") { value, _ in
-      let saved = value as? Bool == true
-      let alert = NSAlert()
-      alert.messageText = "Your last changes may not be saved."
-      alert.addButton(withTitle: "Keep editing")
-      alert.addButton(withTitle: "Quit anyway")
-      let quit = saved || alert.runModal() == .alertSecondButtonReturn
-      self.checking = false
-      sender.reply(toApplicationShouldTerminate: quit)
+      // An answer to an earlier attempt says nothing about later edits.
+      if current == self.attempt { self.finishQuit(saved: value as? Bool == true) }
     }
     return .terminateLater
   }
 
+  @objc func saveTimedOut() { finishQuit(saved: false) }
+
+  func finishQuit(saved: Bool) {
+    guard let timer = quitTimer else { return }
+    timer.invalidate()
+    quitTimer = nil
+    var quit = saved
+    if !saved {
+      let alert = NSAlert()
+      alert.messageText = "Your last changes may not be saved."
+      alert.addButton(withTitle: "Keep editing")
+      alert.addButton(withTitle: "Quit anyway")
+      quit = alert.runModal() == .alertSecondButtonReturn
+    }
+    checking = false
+    NSApp.reply(toApplicationShouldTerminate: quit)
+    // Keep editing needs a live page. Reloading restores the last saved draft.
+    if !quit && stopped { recover() }
+  }
+
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     if smoke { exit(1) }
-    guard !checking && !asking else { return }
+    if checking { stopped = true } else if !asking { recover() }
+  }
+
+  func recover() {
+    stopped = false
     if recovery.shouldReload() {
-      webView.loadFileURL(page, allowingReadAccessTo: page)
+      web.loadFileURL(page, allowingReadAccessTo: page)
       return
     }
     asking = true
@@ -74,10 +113,10 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     alert.addButton(withTitle: "Reload")
     alert.addButton(withTitle: "Quit")
     alert.beginSheetModal(for: window) { response in
-      self.asking = false
       if response == .alertFirstButtonReturn {
+        self.asking = false
         self.recovery.reset()
-        webView.loadFileURL(self.page, allowingReadAccessTo: self.page)
+        self.web.loadFileURL(self.page, allowingReadAccessTo: self.page)
       } else {
         NSApp.terminate(nil)
       }

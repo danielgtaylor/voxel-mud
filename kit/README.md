@@ -46,6 +46,7 @@ Review the app diff and commit `vmkit.json`, `vmkit/versions.json` and the selec
 | [web/files.ts](modules/web/files.ts) | Browser downloads, abortable data URL conversion, native save callback and share outcomes | Encode the project and choose when to offer another tap or download |
 | [tools/standalone.mjs](modules/tools/standalone.mjs) | Validate a single Vite entry and inline script and stylesheet, optionally preserving a portable shell | Inline assets, workers and notices, set content policy and file format |
 | [tools/offline.mjs](modules/tools/offline.mjs) + [tools/worker.js](modules/tools/worker.js) | Generate a scoped worker from final bytes, verify integrity, repair missing assets and clean old caches on activation | Supply final public asset paths, stable prefix, separator and update policy |
+| [tools/check.mjs](modules/tools/check.mjs) | Compare the selected files on disk with `vmkit.json` and `vmkit/versions.json` | Call `check(root)` from a test, as in the [starter](../starter/tests/kit.test.mjs) |
 | [web/offline.ts](modules/web/offline.ts) | Confirm the active cache and report readiness or pending updates | Register only in production on a secure web origin and show status |
 | [native/Recovery.swift](modules/native/Recovery.swift) | Allow two automatic reloads per rolling minute | Stop capture, prompt on the third failure and reset on manual retry |
 | [native/package.sh](modules/native/package.sh) + [native/release.sh](modules/native/release.sh) | Compile a Mac host with recovery, sign locally, verify version, launch-test, ZIP and checksum | Prepare plist, icon, HTML, notices, permissions, bridge and smoke argument |
@@ -101,6 +102,26 @@ function frame(rise: number, fall: number) {
 - `setLive(position)` takes the final track position from 0 to 1. Use [`position`](modules/web/controls.ts) for log or cubic scales. Call `setLive()` to return the fill to the chosen value. Playback leaves the native input, accessible text and history alone.
 - `set`, `inspect` and `unlink` receive the original source index, even if the buttons change order. Omit `set` for an overlay without buttons. Pass `before` to checkpoint once per edit. When both buttons have an inspector, offer Unlink there as Prism does. Delete and Backspace also call `unlink`.
 - Call `links.setDepth(index, depth)` to reflect undo or another editor without firing callbacks. Call `links.destroy()` before replacing sources or destroying the underlying slider. Use the optional `vm-baseline` class on adjacent plain sliders for a matching bottom line.
+
+## Smoke test a release
+
+Before a release, build the app and open the result with [smoke.mjs](smoke.mjs). It needs Google Chrome and an existing `playwright-core`, such as the one a generated project installs. Set `PLAYWRIGHT_CORE` to that package's directory. Run these from the launcher.
+
+```sh
+export PLAYWRIGHT_CORE=../orbit/node_modules/playwright-core
+
+# Rift, Drip and Prism
+node kit/smoke.mjs ../synth2/dist-web 'button[aria-label="Play"]'
+node kit/smoke.mjs ../drip/dist '.surface'
+node kit/smoke.mjs ../visualizer/build/web 'button:visible'
+
+# Generated starter, including one real edit
+node kit/smoke.mjs ../orbit/build/web '#art' 'input[aria-label="Loops"]' '#undo:enabled'
+```
+
+The arguments are the built directory and a selector for something visible once the app is ready. The script serves the build on a temporary loopback port, blocks other hosts and uses a phone-sized touch screen. It fails on uncaught page errors, or if the ready element is missing or covered. If the build has a service worker, the script stops the server and checks again after an offline reload.
+
+The touch on the ready element is intercepted before the app sees it, so checking a Play button won't start sound. To test a real response, add a selector to tap and one that becomes visible as a result. Choose a silent control and never one that plays audio or a preview. Chrome's output is muted as well. Without WebGPU, Drip and Prism show their fallbacks, so this doesn't replace a check on real hardware.
 
 ## Verify changes
 

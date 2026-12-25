@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, symlinkSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { create } from '../new.mjs'
 import { sync } from '../sync.mjs'
 import { singleEntry, inlinePage } from '../modules/tools/standalone.mjs'
@@ -55,4 +57,41 @@ test('portable shells survive repeated export, literal replacements and script e
   assert.ok(html.includes('<\\/ScRiPt>$&'))
   const shell = Buffer.from(html.match(/data-shell="([^"]+)"/)[1], 'base64').toString()
   assert.equal(shell, '<style>a{color:red}</style><body><!--ENTRY--></body>')
+})
+
+test('text that would blank an inline page fails the build', () => {
+  const bundle = {
+    css: 'a{color:red}', js: 'run()',
+    html: '<link rel="stylesheet" href="x"><body><script type="module" src="x"></script></body>',
+  }
+  const page = (changes, options) => inlinePage({ ...bundle, ...changes }, options)
+  for (const js of ['a = "<!-- <script>"', 'a = "<!--"; b = "<SCRIPT src=x>"', 'a = "<!-- <!-- <script "'])
+    assert.throws(() => page({ js }), /<!-- followed by <script/)
+  for (const js of ['a = "<!--"', 'a = "<script>"', 'a = "<!--ENTRY-->"; b = "<script>"', 'a = "<!-- <scripted>"'])
+    assert.ok(page({ js }).includes(js))
+  for (const css of ['a{content:"</style>"}', 'a{content:"</body>"}'])
+    assert.throws(() => page({ css }), /Stylesheet contains/)
+  assert.throws(() => page({ css: '/*<!--ENTRY-->*/' }), /already contains/)
+  assert.throws(() => page({}, { before: '<!--ENTRY-->' }), /already contains/)
+})
+
+test('a failed Mac release check explains the mismatch', t => {
+  const root = directory(t)
+  writeFileSync(join(root, 'package.json'), '{"version":"1.2.0"}')
+  // Stand in for the Mac tools. Failing codesign proves how far a run got.
+  writeFileSync(join(root, 'plutil'), '#!/bin/sh\necho "$BUILT"\n', { mode: 0o755 })
+  writeFileSync(join(root, 'codesign'), '#!/bin/sh\necho signature >&2\nexit 1\n', { mode: 0o755 })
+  const script = fileURLToPath(new URL('../modules/native/release.sh', import.meta.url))
+  function run(BUILT, GITHUB_REF_NAME) {
+    const { status, stderr } = spawnSync('sh', [script, 'Orbit', 'Orbit.zip'], {
+      cwd: root, encoding: 'utf8',
+      env: { ...process.env, PATH: root + ':' + process.env.PATH, BUILT, GITHUB_REF_NAME },
+    })
+    assert.equal(status, 1)
+    return stderr
+  }
+  assert.match(run('1.1.0', ''), /package\.json has 1\.2\.0, .* has 1\.1\.0/)
+  assert.match(run('1.2.0', 'v1.3.0'), /expected v1\.2\.0, found v1\.3\.0/)
+  assert.equal(run('1.2.0', 'v1.2.0'), 'signature\n')
+  assert.equal(run('1.2.0', ''), 'signature\n')
 })

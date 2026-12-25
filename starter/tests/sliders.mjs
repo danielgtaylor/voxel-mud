@@ -135,6 +135,76 @@ try {
   await slider.scrollIntoViewIfNeeded()
   for (let i = 0; i < 2; i++) await page.touchscreen.tap(...await point(.2))
   await value(13)
+
+  // A scroll leaves focus alone. A real drag takes it for the arrow keys.
+  const focused = () => slider.evaluate(e => e === document.activeElement)
+  await slider.evaluate(e => e.blur())
+  await swipe(0, -12)
+  assert.equal(await focused(), false, 'scrolling must not focus the slider')
+  await page.waitForTimeout(300)
+  await swipe(15, 0)
+  assert.equal(await focused(), true)
+  await undo.click()
+  await value(13)
+
+  // One finger per slider, both moving.
+  const other = page.locator('#parameters').getByRole('slider').nth(1)
+  const initial = await other.inputValue()
+  const touches = (type, ...points) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+  })
+  const shift = ([x, y], dx) => [x + dx, y]
+  await other.scrollIntoViewIfNeeded()
+  await slider.scrollIntoViewIfNeeded()
+  const box = await other.boundingBox()
+  const left = [box.x + box.width * .35, box.y + box.height / 2]
+  const right = await point(.35)
+  await touches('touchStart', left)
+  await touches('touchStart', left, right)
+  for (let i = 1; i <= 6; i++) await touches('touchMove', left, shift(right, 15 * i))
+  for (let i = 1; i <= 6; i++) await touches('touchMove', shift(left, 15 * i), shift(right, 90))
+  await touches('touchEnd')
+  assert.ok(Number(await slider.inputValue()) > 13, 'the second finger moves its own slider')
+  assert.notEqual(await other.inputValue(), initial, 'the first finger still works')
+  await undo.click()
+  await undo.click()
+  await value(13)
+  assert.equal(await other.inputValue(), initial)
+  // A second finger on a slider already held is ignored.
+  await slider.scrollIntoViewIfNeeded()
+  const [held, extra] = [await point(.35), await point(.7)]
+  await touches('touchStart', held)
+  await touches('touchStart', held, extra)
+  for (let i = 1; i <= 6; i++) await touches('touchMove', held, shift(extra, -10 * i))
+  await touches('touchCancel')
+  await value(13)
+
+  // A drag right after a tap adjusts, as a single undo step.
+  const [from, to] = [await point(.3), await point(.82)]
+  await page.mouse.click(...from)
+  await page.mouse.down()
+  await page.mouse.move(...to, { steps: 8 })
+  await page.mouse.up()
+  await value(30)
+  await undo.click()
+  await value(13)
+
+  // Shift starts from the current value, and releasing it doesn't jump.
+  await slider.scrollIntoViewIfNeeded()
+  const stops = [await point(.2), await point(.6), await point(.61), await point(.8)]
+  await page.keyboard.down('Shift')
+  await page.mouse.move(...stops[0])
+  await page.mouse.down()
+  await page.mouse.move(...stops[1], { steps: 8 })
+  await value(16)
+  await page.keyboard.up('Shift')
+  await page.mouse.move(...stops[2])
+  assert.ok(Math.abs(await slider.inputValue() - 16) <= 1, 'releasing Shift must not jump')
+  await page.mouse.move(...stops[3], { steps: 4 })
+  await value(23)
+  await page.mouse.up()
+  await undo.click()
+  await value(13)
   assert.deepEqual(errors, [])
   console.log('Passed touch, drag, keyboard, direct entry, reset, undo and three themes')
   await testLinkedSliders(browser)

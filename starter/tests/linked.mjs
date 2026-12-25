@@ -106,6 +106,28 @@ export async function testLinkedSliders(browser) {
   assert.match(await wave.textContent(), /\+40%/)
   assert.deepEqual(await parts(hue.locator('.vm-band-0')), [[0, 30], [50, 100]])
   assert.equal(await hue.getByRole('slider').inputValue(), '324')
+  // Shift slows a mouse drag to a quarter. Releasing it continues from there.
+  const chip = await wave.boundingBox()
+  const [cx, cy] = [chip.x + 20, chip.y + 20]
+  await page.keyboard.down('Shift')
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx + 20, cy, { steps: 4 })
+  assert.match(await wave.textContent(), /\+45%/)
+  await page.keyboard.up('Shift')
+  await page.mouse.move(cx + 30, cy, { steps: 2 })
+  await page.mouse.up()
+  assert.match(await wave.textContent(), /\+55%/)
+  // Drag a source while another finger rests on a slider.
+  const track = await rail.boundingBox()
+  const rest = { x: track.x + 20, y: track.y + 20, id: 0 }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [rest] })
+  for (let i = 0; i <= 5; i++) await touch.send('Input.dispatchTouchEvent', {
+    type: i ? 'touchMove' : 'touchStart', touchPoints: [rest, { x: cx + 40 - i * 6, y: cy, id: 1 }],
+  })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+  assert.ok(parseInt((await wave.textContent()).split('+')[1]) < 55, 'the second finger drags its source')
+  assert.equal(await width.inputValue(), '30')
   await page.setViewportSize({ width: 320, height: 590 })
   for (const theme of ['drip', 'prism', 'rift']) {
     await page.selectOption('#theme', theme)
