@@ -29,6 +29,7 @@ function setup(t, immediate = false) {
       for (const req of requests) {
         assert.match(req.integrity, /^sha256-/)
         assert.equal(req.cache, 'no-cache')
+        assert.equal(req.redirect, 'error')
       }
       state.requested = Array.from(requests, req => req.url)
       if (state.fail) throw Error('Partial deploy')
@@ -104,12 +105,23 @@ test('a partial deploy blocks activation and offline confirmation retries evicte
 test('an offline check removes old versions, but not while a newer one is waiting', async t => {
   const { dispatch, state, registration } = setup(t)
   const check = () => dispatch('message', { data: 'check-offline', ports: [{ postMessage() {} }] })
-  registration.waiting = {}
-  await check()
-  assert.deepEqual(state.removed, [])
-  registration.waiting = null
+  for (const newer of ['installing', 'waiting']) {
+    registration[newer] = {}
+    await check()
+    assert.deepEqual(state.removed, [])
+    registration[newer] = null
+  }
   await check()
   assert.deepEqual(state.removed, [prefix + 'old'])
+})
+
+test('questions during a repair share one download', async t => {
+  const { dispatch, state } = setup(t)
+  const answers = []
+  const check = () => dispatch('message', { data: 'check-offline', ports: [{ postMessage: x => answers.push(x) }] })
+  await Promise.all([check(), check(), check()])
+  assert.deepEqual(answers, [true, true, true])
+  assert.equal(state.downloads, 1)
 })
 
 // Just enough of a page to drive registration, the reply port and visibility.
@@ -134,7 +146,7 @@ function browser(t, { updated = async () => {}, register = async () => {} } = {}
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true, value: {
       ready,
-      async register() { state.registered++; await register(); return registration },
+      async register() { state.registered++; return await register() ?? registration },
       async getRegistration() { return registration.active ? registration : undefined },
     },
   })
@@ -236,6 +248,22 @@ test('a first install that lost its connection starts again when it returns', as
   assert.equal(state.registered, 3)
 })
 
+test('a worker that was stopped before it answered is asked again', async t => {
+  const { state, activate, show } = browser(t)
+  const reports = []
+  activate()
+  const stop = watchOffline('offline.js', x => reports.push(x))
+  await until(() => state.port)
+  state.port.close()
+  await show('hidden')
+  assert.equal(state.asked, 1)
+  await show()
+  assert.equal(state.asked, 2)
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  stop()
+})
+
 test('a repair that lost its connection is tried again when it returns', async t => {
   const { state, activate, online } = browser(t)
   const reports = []
@@ -249,6 +277,35 @@ test('a repair that lost its connection is tried again when it returns', async t
   state.port.postMessage(true)
   await until(() => reports.at(-1) === 'ready')
   assert.equal(state.registered, 1)
+  stop()
+})
+
+test('a window whose install failed finds the worker that another window installed', async t => {
+  const failed = Object.assign(new EventTarget(), { scope, active: null, waiting: null, installing: null })
+  const { state, activate } = browser(t, { register: async () => failed })
+  const reports = []
+  const stop = watchOffline('./offline.js', x => reports.push(x))
+  await settle()
+  activate()
+  await until(() => state.port)
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  stop()
+})
+
+test('an update that waits is reported until it takes over', async t => {
+  const { state, registration, activate, install } = browser(t)
+  const reports = []
+  activate()
+  const stop = watchOffline('offline.js', x => reports.push(x))
+  await until(() => state.port)
+  state.port.postMessage(true)
+  await until(() => reports.at(-1) === 'ready')
+  const move = install()
+  registration.dispatchEvent(new Event('updatefound'))
+  registration.waiting = {}
+  move('installed')
+  assert.deepEqual(reports, ['preparing', 'ready', 'update'])
   stop()
 })
 
