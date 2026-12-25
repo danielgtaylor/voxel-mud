@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { Mud } from './mud.js'
 import { grid, gull, keyAt, layout, mosaic, soil, tilt } from './objects.js'
 
@@ -521,4 +522,233 @@ test('hover animates the keys and brush without accumulating drift', () => {
   mud.plots[0].key = -1
   mud.plots[1].hover = 0
   assert.deepEqual(pack(), rest)
+})
+
+test('a packed cube overwrites its whole slot and nothing else', () => {
+  const mud = new Mud(320, 568)
+  mud.data.fill(9)
+  assert.equal(mud.packCube(12, 1, 2, 3, .5, .25, 0xff3300), 24)
+  assert.deepEqual([...mud.data.subarray(11, 25)], [9, 1, 2, 3, .25, 1, Math.fround(.2), 0, .5, 0, 0, 0, 0, 9])
+})
+
+// Just enough of a browser to drive the launcher's own event handlers.
+let launches = 0
+async function launch(t, { webgl = true } = {}) {
+  class Node extends EventTarget {
+    dataset = {}
+    style = { setProperty() {} }
+    names = new Set()
+    children = {}
+    clientWidth = 1280
+    clientHeight = 720
+    paused = true
+    loads = 0
+    classList = {
+      add: name => this.names.add(name),
+      remove: name => this.names.delete(name),
+      toggle: (name, on) => on ? this.names.add(name) : this.names.delete(name),
+    }
+    querySelector(name) { return this.children[name] ??= new Node() }
+    querySelectorAll() { return apps }
+    getBoundingClientRect() { return { top: 0, bottom: 0 } }
+    matches() { return false }
+    setAttribute(name, value) { this[name] = value }
+    removeAttribute(name) { delete this[name] }
+    setPointerCapture() {}
+    async decode() {}
+    async play() { this.paused = false }
+    pause() { this.paused = true }
+    load() { this.loads++ }
+    showModal() { this.open = true }
+    close() {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
+    getContext(type) {
+      if (type === '2d') return { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(196 * 196 * 4).fill(255) }) }
+      return webgl ? gl : null
+    }
+  }
+  const gl = new Proxy({}, { get: (_, name) => () => name !== 'isContextLost' })
+  const apps = ['rift', 'drip', 'prism'].map(app => Object.assign(new Node(), { dataset: { app }, href: app }))
+  const page = new Node()
+  const get = id => page.querySelector(id)
+  const document = Object.assign(new EventTarget(), {
+    hidden: false, body: new Node(), documentElement: new Node(), getElementById: get, querySelector: get,
+    createElement: () => new Node(),
+  })
+  const notes = []
+  const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }
+  const audio = { state: 'suspended', resumes: 0 }
+  class AudioContext {
+    currentTime = 0
+    get state() { return audio.state }
+    async resume() {
+      audio.resumes++
+      if (audio.state !== 'interrupted') audio.state = 'running'
+    }
+    async suspend() { audio.state = 'suspended' }
+    createOscillator() {
+      const note = { frequency: { ...param }, connect: node => node, start() {}, stop() {} }
+      notes.push(note)
+      return note
+    }
+    createGain() { return { gain: param, connect: node => node, disconnect() {} } }
+  }
+  const window = Object.assign(new EventTarget(), { AudioContext, devicePixelRatio: 1 })
+  const globals = {
+    document, window, AudioContext, location: { hostname: 'test', search: '' },
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    navigator: { platform: 'test', maxTouchPoints: 5 },
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+    t.after(() => before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name])
+  }
+  const settle = () => new Promise(setImmediate)
+  // A new query gives each test its own launcher state.
+  await import('./app.js?launch=' + ++launches)
+  await settle()
+  const send = (target, type, values) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), values)
+    target.dispatchEvent(event)
+    return event
+  }
+  const touch = (target, type, pointerId, [clientX, clientY]) => send(target, type,
+    { pointerId, clientX, clientY, button: 0, pointerType: 'touch', isPrimary: pointerId === 1, pressure: .5 })
+  const click = target => send(target, 'click', { detail: 1 })
+  return { apps, get, document, window, notes, audio, settle, send, touch, click }
+}
+
+// Points at the front of the seven white keys.
+function whiteKey(n) {
+  const [rift] = layout(1280, 720, ['rift', 'drip', 'prism'])
+  const { unit, rise } = grid(1280, 720)
+  const x = (n - 3) * .192, z = .32
+  return [rift.x + (x + z) * rift.size * Math.SQRT1_2,
+    rift.y + (z - x) * rift.size * Math.SQRT1_2 * tilt - .232 * rift.size / unit * rise]
+}
+
+test('fingers play independently and only a tap opens its tool', async t => {
+  const { apps: [rift], get, notes, settle, touch, click } = await launch(t)
+  const mud = get('mud'), dialog = get('dialog')
+  click(get('sound'))
+  await settle()
+  assert.equal(notes.length, 1)
+  notes.length = 0
+  // Rest a thumb on the mud, sweep with one finger and tap with another.
+  touch(mud, 'pointerdown', 1, [90, 650])
+  touch(rift, 'pointerdown', 2, whiteKey(0))
+  assert.equal(notes.length, 1)
+  touch(rift, 'pointermove', 2, whiteKey(2))
+  assert.equal(notes.length, 2)
+  touch(rift, 'pointerdown', 3, whiteKey(5))
+  touch(rift, 'pointermove', 2, whiteKey(2))
+  assert.equal(notes.length, 3, 'a held key must not repeat')
+  touch(rift, 'pointerup', 2, whiteKey(2))
+  assert.ok(click(rift).defaultPrevented)
+  assert.ok(!dialog.open, 'a sweep must not open the tool')
+  touch(rift, 'pointercancel', 3, whiteKey(5))
+  click(rift)
+  assert.ok(!dialog.open, 'a cancelled touch must not open the tool')
+  touch(mud, 'pointerup', 1, [90, 650])
+  assert.equal(notes.length, 4)
+  touch(rift, 'pointerdown', 4, whiteKey(1))
+  touch(rift, 'pointerup', 4, whiteKey(1))
+  click(rift)
+  assert.ok(dialog.open)
+})
+
+test('no more than five touches are tracked', async t => {
+  const { get, notes, settle, touch, click } = await launch(t)
+  click(get('sound'))
+  await settle()
+  notes.length = 0
+  for (const type of ['pointerdown', 'pointerup']) {
+    for (let id = 1; id <= 7; id++) touch(get('mud'), type, id, [60 + 20 * id, 650])
+  }
+  assert.equal(notes.length, 5)
+})
+
+test('interrupted or hidden audio never queues notes', async t => {
+  const { get, document, notes, audio, settle, send, touch, click } = await launch(t)
+  const tap = () => {
+    for (const type of ['pointerdown', 'pointerup']) touch(get('mud'), type, 1, [90, 650])
+  }
+  click(get('sound'))
+  await settle()
+  notes.length = 0
+  audio.state = 'interrupted'
+  const { resumes } = audio
+  for (let n = 0; n < 5; n++) tap()
+  assert.equal(notes.length, 0)
+  assert.equal(audio.resumes, resumes + 5)
+  audio.state = 'suspended'
+  tap()
+  assert.equal(notes.length, 0)
+  tap()
+  assert.equal(notes.length, 1)
+  document.hidden = true
+  send(document, 'visibilitychange')
+  assert.equal(audio.state, 'suspended')
+  document.hidden = false
+  send(document, 'visibilitychange')
+  assert.equal(audio.state, 'running')
+  assert.equal(notes.length, 1)
+})
+
+test('a burst of resizes rebuilds once and keeps the old hit regions until then', async t => {
+  const { get, window, send } = await launch(t)
+  const mud = get('mud')
+  const sizes = []
+  let current = mud.width
+  assert.equal(current, 2560)
+  Object.defineProperty(mud, 'width', { get: () => current, set: value => sizes.push(current = value) })
+  for (let width = 1270; width >= 1000; width -= 10) {
+    mud.clientWidth = width
+    send(window, 'resize')
+  }
+  assert.deepEqual(sizes, [])
+  assert.equal(mud.style.width, '1280px')
+  await new Promise(resolve => setTimeout(resolve, 200))
+  assert.deepEqual(sizes, [2000])
+  assert.equal(mud.style.width, '')
+  // WebGL recovery skips the wait.
+  send(mud, 'webglcontextlost')
+  mud.clientWidth = 900
+  send(mud, 'webglcontextrestored')
+  assert.equal(mud.width, 1800)
+})
+
+test('closing a preview releases the clip and reopening loads it again', async t => {
+  const { apps: [, drip], get, click } = await launch(t)
+  const preview = get('preview')
+  for (let n = 1; n <= 2; n++) {
+    click(drip)
+    assert.equal(preview.src, 'assets/drip.mp4')
+    assert.ok(!preview.paused)
+    click(get('close'))
+    assert.equal(preview.src, undefined)
+    assert.equal(preview.loads, n)
+    assert.ok(preview.paused)
+  }
+})
+
+test('a browser without WebGL shows the still riverbed', async t => {
+  const { document } = await launch(t, { webgl: false })
+  assert.ok(document.documentElement.names.has('fallback'))
+})
+
+test('a working launcher never asks for the still riverbed', async t => {
+  const { document } = await launch(t)
+  assert.ok(document.body.names.has('ready'))
+  assert.ok(!document.documentElement.names.has('fallback'))
+  const read = name => readFile(new URL(name, import.meta.url), 'utf8')
+  const css = (await read('style.css')).split('\n').filter(line => line.includes('riverbed.png'))
+  assert.equal(css.length, 1)
+  assert.ok(css[0].startsWith('.fallback '))
+  const html = (await read('index.html')).replace(/<noscript>.*?<\/noscript>/gs, '')
+  assert.ok(!html.includes('riverbed.png'))
 })

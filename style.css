@@ -36,8 +36,15 @@ svg { width: 21px; height: 21px; stroke: currentColor; stroke-width: 2; fill: no
   stroke-linecap: round; stroke-linejoin: round }
 
 #mud, .shade, main { position: fixed; inset: 0; width: 100%; height: 100% }
-#mud { touch-action: none; cursor: crosshair }
-body:not(.ready) { background: #492819 url(assets/riverbed.png) center / cover fixed }
+#mud {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+/* Fetched only once startup has failed. index.html covers visits without JavaScript. */
+.fallback body:not(.ready) { background: #492819 url(assets/riverbed.png) center / cover fixed }
 body:not(.ready) #mud { visibility: hidden }
 .paused #mud { cursor: default }
 #mud:active { cursor: grabbing }
@@ -96,6 +103,7 @@ nav {
   padding-top: calc(var(--size) * 1.33);
   transform: translate(-50%, var(--shift-y, 0px));
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }

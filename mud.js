@@ -790,8 +790,20 @@ export class Mud {
   }
 
   packCube(p, i, j, y, width, height, color) {
-    this.data.set([i, j, y, height, (color >> 16) / 255, ((color >> 8) & 255) / 255,
-      (color & 255) / 255, width, 0, 0, 0, 0], p)
-    return p + 12
+    // Thousands of cubes a frame. Avoid a temporary array for each one.
+    const { data } = this
+    data[p++] = i
+    data[p++] = j
+    data[p++] = y
+    data[p++] = height
+    data[p++] = (color >> 16) / 255
+    data[p++] = ((color >> 8) & 255) / 255
+    data[p++] = (color & 255) / 255
+    data[p++] = width
+    data[p++] = 0
+    data[p++] = 0
+    data[p++] = 0
+    data[p++] = 0
+    return p
   }
 }

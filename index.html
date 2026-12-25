@@ -8,7 +8,17 @@
     <title>VoxelMud — Creative playground</title>
     <link rel="icon" href="assets/seed.svg">
     <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      // Show the still riverbed if a module fails to load or stops at startup.
+      addEventListener('error', function (event) {
+        if (event.target === window || event.target.type === 'module') {
+          document.documentElement.classList.add('fallback')
+        }
+      }, true)
+    </script>
+    <script nomodule>document.documentElement.classList.add('fallback')</script>
     <link rel="stylesheet" href="style.css">
+    <noscript><style>body { background: #492819 url(assets/riverbed.png) center / cover fixed }</style></noscript>
     <script type="module" src="app.js"></script>
   </head>
   <body>

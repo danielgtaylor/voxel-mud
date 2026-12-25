@@ -20,10 +20,33 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 let audio
 let audible = false
+const notes = new Set()
 function plop(x, key = -1) {
   // Visual accents follow the same gestures even with sound effects off.
   if (!paused) mud?.objects.score?.strike(x, key)
-  if (!audible) return
+  tone(x, key)
+}
+
+function resumeAudio() {
+  // An interruption can refuse this. The next tap tries again.
+  return audio.resume().catch(() => {})
+}
+
+// Drop the tails of any notes so they can't sound when audio resumes.
+function silence() {
+  for (const envelope of notes) envelope.disconnect()
+  notes.clear()
+  audio?.suspend().catch(() => {})
+}
+
+function tone(x, key) {
+  if (!audible || document.hidden) return
+  // The clock stands still until audio is running. Notes scheduled now would
+  // pile up and all play at once, so wake it and skip this one.
+  if (audio.state !== 'running') {
+    resumeAudio()
+    return
+  }
   const at = audio.currentTime
   const note = audio.createOscillator()
   const envelope = audio.createGain()
@@ -40,6 +63,8 @@ function plop(x, key = -1) {
   envelope.gain.linearRampToValueAtTime(.135, at + .009)
   envelope.gain.exponentialRampToValueAtTime(.0001, at + .21)
   note.connect(envelope).connect(audio.destination)
+  notes.add(envelope)
+  note.onended = () => notes.delete(envelope)
   note.start(at)
   note.stop(at + .22)
 }
@@ -52,12 +77,21 @@ sound.addEventListener('click', () => {
   sound.title = audible ? 'Mute sound effects' : 'Turn on sound effects'
   sound.classList.toggle('active', audible)
   if (audible) {
-    audio.resume()
-    plop(.5)
-  } else audio.suspend()
+    if (!paused) mud?.objects.score?.strike(.5, -1)
+    // Confirm with a note once audio starts, unless that took too long.
+    const asked = performance.now()
+    resumeAudio().then(() => {
+      if (performance.now() - asked < 1000) tone(.5, -1)
+    })
+  } else silence()
 })
 
-let mud, scene, last, press, sweep, animation, scale, icons, draggedLink
+let mud, scene, hover, animation, scale, icons, resizing
+// Each finger, pen or mouse button held on the mud or a tool, by pointer id.
+const contacts = new Map()
+const maxContacts = 5
+// Links whose latest gesture was a drag, hold or cancellation, not a tap.
+const dragged = new Set()
 let lastFrame = 0, elapsed = 0, energy = 0
 let paused = reduced.matches
 // Local previews can share a particular landscape. Normal visits always
@@ -158,6 +192,20 @@ function lightKey(plot, key) {
   plot.key = key
 }
 
+// The keyboard lights one key at a time. Fall back to one still held.
+function showKey(plot) {
+  plot.key = [...contacts.values()].findLast(c => c.keys === plot && c.key >= 0)?.key ?? -1
+}
+
+function playKey(contact, key) {
+  if (key === contact.key) return
+  contact.key = key
+  if (key >= 0) {
+    plop(0, key)
+    contact.keys.key = key
+  } else showKey(contact.keys)
+}
+
 for (const [index, app] of apps.entries()) {
   app.draggable = false
   app.setAttribute('aria-haspopup', 'dialog')
@@ -171,18 +219,18 @@ for (const [index, app] of apps.entries()) {
   }
   if (app.dataset.app === 'rift') {
     app.addEventListener('pointermove', event => {
-      if (!scene || paused || press || sweep) return
+      if (!scene || paused || contacts.size || event.pointerType === 'touch') return
       const plot = mud.plots[index]
       lightKey(plot, keyAt(plot, event.clientX, event.clientY, mud.rise))
     })
     app.addEventListener('pointerleave', () => {
-      if (mud) mud.plots[index].key = -1
+      if (mud) showKey(mud.plots[index])
     })
   }
   app.addEventListener('click', event => {
-    if (draggedLink === app && event.detail) {
+    // Keyboard activation has no detail and always opens the tool.
+    if (event.detail && dragged.delete(app)) {
       event.preventDefault()
-      draggedLink = undefined
       return
     }
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -214,8 +262,13 @@ dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close()
 })
 dialog.addEventListener('close', () => {
+  // This event is queued, so another preview may have opened already.
+  if (dialog.open) return
   preview.pause()
   preview.muted = true
+  // Pausing alone keeps downloading the clip. Opening a preview sets it again.
+  preview.removeAttribute('src')
+  preview.load()
   syncMotion()
 })
 
@@ -225,10 +278,12 @@ function draw(now) {
   const dt = Math.max(0, Math.min((now - lastFrame) / 1000, .065))
   // Even the idle swell moves thin edges across pixels. Follow display refresh.
   lastFrame = now
-  if (press?.waiting && now - press.began > 270) press.waiting = false
-  if (press && !press.waiting) {
-    press.charge = Math.min(1, press.charge + dt * .92)
-    mud.pull(press.cell, press.charge, dt)
+  for (const contact of contacts.values()) {
+    if (contact.keys) continue
+    if (contact.waiting && now - contact.began > 270) contact.waiting = false
+    if (contact.waiting) continue
+    contact.charge = Math.min(1, contact.charge + dt * .92)
+    mud.pull(contact.cell, contact.charge, dt)
     energy = 6
   }
   if (energy) {
@@ -245,8 +300,7 @@ function draw(now) {
 
 function syncMotion() {
   cancelAnimationFrame(animation)
-  if (sweep) sweep.plot.key = -1
-  sweep = press = last = undefined
+  cancelContacts()
   pause.classList.toggle('active', paused)
   document.body.classList.toggle('paused', paused)
   pause.title = paused ? 'Resume motion' : 'Pause motion'
@@ -258,7 +312,20 @@ function syncMotion() {
   }
 }
 
+// Building the landscape is slow, so wait for the window to settle. Until
+// then keep the old picture at its own size, still lined up with its links.
+function resizeSoon() {
+  if (scene) {
+    canvas.style.width = mud.width + 'px'
+    canvas.style.height = mud.height + 'px'
+  }
+  clearTimeout(resizing)
+  resizing = setTimeout(resize, 120)
+}
+
 function resize() {
+  clearTimeout(resizing)
+  canvas.style.width = canvas.style.height = ''
   if (!gl || !icons || gl.isContextLost()) return
   const { clientWidth: width, clientHeight: height } = canvas
   if (!width || !height) return
@@ -299,9 +366,12 @@ function resize() {
 
 function fallback() {
   cancelAnimationFrame(animation)
+  cancelContacts()
   scene = undefined
   controls.hidden = hint.hidden = true
   document.body.classList.remove('ready')
+  // Only now is the still picture worth downloading.
+  document.documentElement.classList.add('fallback')
 }
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault()
@@ -318,81 +388,103 @@ reduced.addEventListener('change', () => {
   syncMotion()
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) preview.pause()
+  if (document.hidden) {
+    preview.pause()
+    silence()
+  } else if (audible) resumeAudio()
   syncMotion()
 })
-window.addEventListener('pagehide', () => preview.pause())
-window.addEventListener('resize', resize)
+window.addEventListener('pagehide', () => {
+  preview.pause()
+  silence()
+})
+window.addEventListener('resize', resizeSoon)
+
+// Only a tap may activate its link. When two fingers share a link, the last
+// one lifted decides what happens to the click that follows.
+function endContact(id, cancelled) {
+  const contact = contacts.get(id)
+  if (!contact) return
+  contacts.delete(id)
+  if (contact.link) {
+    if (contact.waiting && !cancelled) dragged.delete(contact.link)
+    else dragged.add(contact.link)
+  }
+  if (contact.keys) showKey(contact.keys)
+  return contact
+}
+
+function cancelContacts() {
+  for (const id of [...contacts.keys()]) endContact(id, true)
+  hover = undefined
+}
 
 function pointerDown(event) {
-  draggedLink = undefined
-  if (!scene || paused || event.button !== 0 || !event.isPrimary ||
-    event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const target = event.currentTarget
   const link = target === canvas ? null : target
+  endContact(event.pointerId, true)
+  dragged.delete(link)
+  if (!scene || paused || event.button !== 0 || contacts.size >= maxContacts ||
+    event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const plot = link && mud.plots[apps.indexOf(link)]
   const cell = plot ? plot.cell : mud.brush(event.clientX, event.clientY)
   if (!cell) return
   // A tap still opens the app. Only a drag or deliberate hold takes over.
   target.setPointerCapture(event.pointerId)
+  hover = undefined
+  const contact = { link, last: event, waiting: !!link }
+  contacts.set(event.pointerId, contact)
   // A drag starting on a key plays the keyboard. A tap still opens Rift.
   if (plot?.id === 'rift') {
     const key = keyAt(plot, event.clientX, event.clientY, mud.rise)
     if (key >= 0) {
-      sweep = { id: event.pointerId, plot, link, x: event.clientX, y: event.clientY }
-      last = undefined
-      lightKey(plot, key)
+      Object.assign(contact, { keys: plot, key: -1 })
+      playKey(contact, key)
       return
     }
   }
-  press = { id: event.pointerId, cell, snapshot: mud.brushSnapshot(),
-    charge: 0, link, waiting: !!link, began: performance.now() }
-  last = event
+  Object.assign(contact, { cell, snapshot: mud.brushSnapshot(), charge: 0, began: performance.now() })
   if (!link) mud.push(cell, -18, 1.65)
 }
 
 function pointerMove(event) {
-  if (!scene || paused || !event.isPrimary) return
-  if (sweep?.id === event.pointerId) {
-    if (Math.hypot(event.clientX - sweep.x, event.clientY - sweep.y) > 7) draggedLink = sweep.link
-    lightKey(sweep.plot, keyAt(sweep.plot, event.clientX, event.clientY, mud.rise))
+  if (!scene || paused) return
+  const contact = contacts.get(event.pointerId)
+  // Only a mouse or pen can hover. Ignore fingers beyond the limit.
+  if (!contact && (!event.isPrimary || event.pointerType === 'touch')) return
+  const from = contact ? contact.last : hover
+  if (contact?.keys) {
+    if (Math.hypot(event.clientX - from.clientX, event.clientY - from.clientY) > 7) contact.waiting = false
+    playKey(contact, keyAt(contact.keys, event.clientX, event.clientY, mud.rise))
     return
   }
-  const from = last
-  if (press?.waiting && from) {
+  if (contact?.waiting) {
     if (Math.hypot(event.clientX - from.clientX, event.clientY - from.clientY) < 7) return
-    press.waiting = false
+    contact.waiting = false
   }
-  last = event
+  if (contact) contact.last = event
+  else hover = event
   if (!from || from.pointerId !== event.pointerId) return
   const dx = event.clientX - from.clientX, dy = event.clientY - from.clientY
   const distance = Math.hypot(dx, dy) / mud.unit
   if (!distance) return
   const steps = Math.min(18, Math.ceil(distance))
   for (let i = 1; i <= steps; ++i) {
-    const cell = mud.brush(from.clientX + dx * i / steps, from.clientY + dy * i / steps, press?.snapshot)
+    const cell = mud.brush(from.clientX + dx * i / steps, from.clientY + dy * i / steps, contact?.snapshot)
     if (!cell) continue
-    if (press) press.cell = cell
-    const strength = !press && event.currentTarget !== canvas ? .22 : 1
-    mud.stir(cell, strength * Math.min(1, distance / steps), !!press, event.pressure)
+    if (contact) contact.cell = cell
+    const strength = !contact && event.currentTarget !== canvas ? .22 : 1
+    mud.stir(cell, strength * Math.min(1, distance / steps), !!contact, event.pressure)
   }
   energy = 6
 }
 
 function pointerUp(event) {
-  if (sweep?.id === event.pointerId) {
-    sweep.plot.key = -1
-    sweep = undefined
-    return
-  }
-  if (!scene || !press || press.id !== event.pointerId) return
-  if (!press.waiting) {
-    draggedLink = press.link
-    mud.splash(press.cell, press.charge)
-    plop(Math.max(0, Math.min(1, event.clientX / mud.width)))
-    energy = 6
-  }
-  press = last = undefined
+  const contact = endContact(event.pointerId, false)
+  if (!scene || !contact || contact.keys || contact.waiting) return
+  mud.splash(contact.cell, contact.charge)
+  plop(Math.max(0, Math.min(1, event.clientX / mud.width)))
+  energy = 6
 }
 
 for (const target of [canvas, ...apps]) {
@@ -401,12 +493,9 @@ for (const target of [canvas, ...apps]) {
   target.addEventListener('pointerup', pointerUp)
   for (const type of ['pointerleave', 'pointercancel', 'lostpointercapture']) {
     target.addEventListener(type, event => {
-      if (sweep?.id === event.pointerId && type !== 'pointerleave') {
-        sweep.plot.key = -1
-        sweep = undefined
-      }
-      if (press?.id === event.pointerId && type !== 'pointerleave') press = undefined
-      if (last?.pointerId === event.pointerId) last = undefined
+      // A captured pointer can leave the target and still be held.
+      if (type !== 'pointerleave') endContact(event.pointerId, true)
+      if (hover?.pointerId === event.pointerId) hover = undefined
     })
   }
 }
