@@ -21,7 +21,7 @@ function setup(t, immediate = false) {
   const code = build()
   const events = {}
   const saved = new Set()
-  const state = { downloads: 0, skipped: false, removed: [], fail: false }
+  const state = { downloads: 0, skipped: false, removed: [], fail: false, hang: false, now: () => 1e12 }
   const cache = {
     keys: async () => Array.from(saved, url => ({ url })),
     async addAll(requests) {
@@ -32,6 +32,7 @@ function setup(t, immediate = false) {
         assert.equal(req.redirect, 'error')
       }
       state.requested = Array.from(requests, req => req.url)
+      if (state.hang) await new Promise(() => {})
       if (state.fail) throw Error('Partial deploy')
       for (const req of requests) saved.add(req.url)
     },
@@ -52,7 +53,8 @@ function setup(t, immediate = false) {
     skipWaiting() { state.skipped = true },
     addEventListener(name, listener) { events[name] = listener },
   }
-  runInNewContext(code, { self, caches, URL, Request, fetch: async () => 'network' })
+  const Date = { now: () => state.now() }
+  runInNewContext(code, { self, caches, URL, Request, Date, fetch: async () => 'network' })
   function dispatch(name, data = {}) {
     let result
     events[name]({ waitUntil(p) { result = p }, respondWith(p) { result = p }, ...data })
@@ -122,6 +124,26 @@ test('questions during a repair share one download', async t => {
   await Promise.all([check(), check(), check()])
   assert.deepEqual(answers, [true, true, true])
   assert.equal(state.downloads, 1)
+})
+
+test('a repair that hangs does not hold up a question asked a minute later', async t => {
+  const { dispatch, state } = setup(t)
+  let now = 1e12
+  state.now = () => now
+  const answers = []
+  const check = () => dispatch('message', { data: 'check-offline', ports: [{ postMessage: x => answers.push(x) }] })
+  state.hang = true
+  check()
+  await settle()
+  state.hang = false
+  now += 59999
+  check()
+  await settle()
+  assert.equal(state.downloads, 1)
+  now += 1
+  await check()
+  assert.equal(state.downloads, 2)
+  assert.deepEqual(answers, [true])
 })
 
 // Just enough of a page to drive registration, the reply port and visibility.
